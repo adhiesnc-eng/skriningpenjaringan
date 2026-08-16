@@ -113,7 +113,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl font-bold">SipKemas</h1>
             <span class="bg-teal-900/80 text-teal-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-teal-500/40">
-              v2.1.0 (Kelas 1 - 12 Ready)
+              v2.1.0 (Fixed Filter)
             </span>
           </div>
           <p class="text-xs text-teal-100">Laporan & Analytics Kegiatan Skrining Kesehatan Sekolah</p>
@@ -753,7 +753,6 @@
           <option value="12">Kelas 12</option>
         </optgroup>`;
       } else {
-        // Tampilkan semua opsi dari Kelas 1 s/d 12 jika belum memilih sekolah
         html += `
           <optgroup label="Tingkat SD / MI (Kelas 1 - 6)">
             <option value="1">Kelas 1</option><option value="2">Kelas 2</option><option value="3">Kelas 3</option>
@@ -967,7 +966,9 @@
       }
     }
 
-    // Mengurutkan Kelas Secara Alami Mulai Dari Kelas 1 Ke Atas (Natural Numeric Sorting)
+    // =========================================================================
+    // 6. POPULATE KELAS & FILTER CERDAS (MENGHILANGKAN BUG KELAS TIDAK TAMPIL)
+    // =========================================================================
     function populateKelasDropdown(dataList) {
       const filterKelasSelect = document.getElementById('filterKelas');
       filterKelasSelect.innerHTML = '<option value="">-- Semua Kelas --</option>';
@@ -979,12 +980,15 @@
 
       const setKelas = new Set();
       dataList.forEach(item => {
-        if (item.kelas && item.kelas !== '-') setKelas.add(item.kelas.toString().trim());
+        if (item.kelas && item.kelas.toString().trim() !== '-' && item.kelas.toString().trim() !== '') {
+          setKelas.add(item.kelas.toString().trim());
+        }
       });
 
       if (setKelas.size > 0) {
         filterKelasSelect.disabled = false;
-        // Urutkan mulai dari Kelas 1, 2, ..., 12
+        
+        // Urutkan angka natural: Kelas 1, 2, 3 ... 12
         const sortedClasses = Array.from(setKelas).sort((a, b) => {
           return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
         });
@@ -992,12 +996,49 @@
         sortedClasses.forEach(kls => {
           const opt = document.createElement('option');
           opt.value = kls;
-          opt.textContent = `Kelas ${kls}`;
+          opt.textContent = kls.toLowerCase().startsWith('kelas') ? kls : `Kelas ${kls}`;
           filterKelasSelect.appendChild(opt);
         });
       } else {
         filterKelasSelect.disabled = true;
       }
+    }
+
+    function filterTableList() {
+      const query = (document.getElementById('searchInput').value || "").toLowerCase().trim();
+      const filterKelasVal = (document.getElementById('filterKelas').value || "").toLowerCase().trim();
+
+      if (!currentViewObj || !currentViewObj.data) return;
+
+      const cloneObj = JSON.parse(JSON.stringify(currentViewObj));
+
+      if (cloneObj.isAgregat) {
+        cloneObj.data = cloneObj.data.filter(item => (item.sekolah || "").toLowerCase().includes(query));
+      } else {
+        cloneObj.data = cloneObj.data.filter(item => {
+          const nama = (item.namaSiswa || "").toLowerCase();
+          const matchNama = query === "" || nama.includes(query);
+
+          if (!matchNama) return false;
+          if (filterKelasVal === "") return true;
+
+          // Normalisasi string kelas untuk perbandingan yang fleksibel
+          const rawItemKelas = (item.kelas || "").toString().toLowerCase().trim();
+          const cleanItemKelas = rawItemKelas.replace(/^kelas\s*/i, '');
+          const cleanFilterKelas = filterKelasVal.replace(/^kelas\s*/i, '');
+
+          const matchKelas = (
+            rawItemKelas === filterKelasVal ||
+            cleanItemKelas === cleanFilterKelas ||
+            cleanItemKelas.startsWith(cleanFilterKelas)
+          );
+
+          return matchKelas;
+        });
+      }
+
+      renderDynamicTable(cloneObj);
+      renderDashboardCharts(cloneObj);
     }
 
     function computeAgregatStats(records) {
@@ -1053,7 +1094,7 @@
     }
 
     // =========================================================================
-    // 6. CHART & ANALYTICS
+    // 7. CHART & ANALYTICS
     // =========================================================================
     function renderDashboardCharts(resObj) {
       const dataList = resObj.data || [];
@@ -1134,7 +1175,7 @@
     }
 
     // =========================================================================
-    // 7. RENDER TABEL MATRIX
+    // 8. RENDER TABEL MATRIX
     // =========================================================================
     function renderDynamicTable(resObj) {
       const thead = document.getElementById('tableHeader');
@@ -1270,7 +1311,7 @@
             <th colspan="3" class="p-2 border border-teal-700 text-center bg-teal-800">mata / penglihatan</th>
             <th colspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">telinga / pendengaran</th>
             <th colspan="5" class="p-2 border border-teal-700 text-center bg-teal-800">perilaku berisiko</th>
-            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">kespro</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-emerald-900">kespro</th>
             <th colspan="5" class="p-2 border border-teal-700 text-center bg-teal-800">gangguan mental emosional</th>
             <th colspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">kebugaran jasmani</th>
             <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">dirujuk</th>
@@ -1370,30 +1411,8 @@
       }
     }
 
-    function filterTableList() {
-      const query = (document.getElementById('searchInput').value || "").toLowerCase();
-      const filterKelasVal = document.getElementById('filterKelas').value;
-
-      if (!currentViewObj || !currentViewObj.data) return;
-
-      const cloneObj = JSON.parse(JSON.stringify(currentViewObj));
-
-      if (cloneObj.isAgregat) {
-        cloneObj.data = cloneObj.data.filter(item => (item.sekolah || "").toLowerCase().includes(query));
-      } else {
-        cloneObj.data = cloneObj.data.filter(item => {
-          const matchNama = (item.namaSiswa || "").toLowerCase().includes(query);
-          const matchKelas = filterKelasVal === "" || item.kelas.toString() === filterKelasVal;
-          return matchNama && matchKelas;
-        });
-      }
-
-      renderDynamicTable(cloneObj);
-      renderDashboardCharts(cloneObj);
-    }
-
     // =========================================================================
-    // 8. SIMPAN & UPDATE DATA KE FIRESTORE
+    // 9. SIMPAN & UPDATE DATA KE FIRESTORE
     // =========================================================================
     function saveData(e) {
       e.preventDefault();
@@ -1520,7 +1539,7 @@
     }
 
     // =========================================================================
-    // 9. EKSEKUSI EDIT SETELAH PIN TERVERIFIKASI
+    // 10. EKSEKUSI EDIT SETELAH PIN TERVERIFIKASI
     // =========================================================================
     function proceedEditStudent(docId, schoolName) {
       const student = rawRecords.find(item => item.docId === docId);
@@ -1591,7 +1610,7 @@
     }
 
     // =========================================================================
-    // 10. FORM DRAFT & UTILITIES
+    // 11. FORM DRAFT & UTILITIES
     // =========================================================================
     function attachAutoSaveListeners() {
       document.querySelectorAll('#healthForm input, #healthForm select').forEach(el => {
