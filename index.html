@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SipKemas v2.1.0 - Skrining Kesehatan Sekolah</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Export PDF, Excel & Visual Chart -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Firebase SDK Compat v10 -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .animate-fade-in { animation: fadeIn 0.3s ease-in-out forwards; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .input-focus-effect { transition: all 0.2s ease-in-out; }
+    .input-focus-effect:focus { transform: translateY(-1px); }
+    .btn-bounce { transition: transform 0.1s ease; }
+    .btn-bounce:active { transform: scale(0.96); }
+
+    .sticky-col-shadow {
+      box-shadow: 2px 0 5px -2px rgba(0, 0, 0, 0.15);
+    }
+
+    @media print {
+      .no-print, header, nav, #toastNotification, .action-bar, footer { display: none !important; }
+      body { background-color: white !important; font-size: 9px !important; }
+      table.print-table { width: 100% !important; border-collapse: collapse !important; }
+      table.print-table th, table.print-table td { border: 1px solid #000 !important; padding: 3px 2px !important; text-align: center !important; position: static !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toastNotification" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden">
+    <div class="bg-slate-900/90 text-white px-5 py-2.5 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs">
+      <i id="toastIcon" class="fa-solid fa-check text-teal-400"></i>
+      <span id="toastMessage">Notifikasi</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-teal-800 via-teal-700 to-teal-800 text-white shadow-xl no-print">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-white/20 p-2.5 rounded-2xl">
+          <i class="fa-solid fa-heart-pulse text-2xl text-teal-200"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-bold">SipKemas</h1>
+            <span class="bg-teal-900/80 text-teal-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-teal-500/40">
+              v2.1.0 (Cloud Native)
+            </span>
+          </div>
+          <p class="text-xs text-teal-100">Laporan & Analytics Kegiatan Skrining Kesehatan Sekolah</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2 bg-teal-900/60 px-3 py-1.5 rounded-xl border border-teal-600/40 text-[11px]">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          <span class="text-teal-100 font-medium" id="cloudStatusText">Firebase Realtime Connected</span>
+        </div>
+        <div class="text-xs bg-teal-900/40 px-3.5 py-2 rounded-xl border border-teal-600/30">
+          <span id="headerPuskesmas">Puskesmas Sampanahan</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <div class="bg-white border-b border-slate-200 shadow-sm no-print sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 flex justify-between items-center">
+      <nav class="flex gap-2" id="tabs">
+        <button onclick="switchTab('form-tab')" id="btn-form-tab" class="tab-btn active border-b-2 border-teal-600 text-teal-700 font-semibold py-3 px-3 text-sm flex items-center gap-2">
+          <i class="fa-solid fa-file-pen"></i> Form Input
+        </button>
+        <button onclick="switchTab('dashboard-tab')" id="btn-dashboard-tab" class="tab-btn border-b-2 border-transparent text-slate-500 font-medium py-3 px-3 text-sm flex items-center gap-2">
+          <i class="fa-solid fa-chart-pie"></i> Dashboard Visual
+        </button>
+        <button onclick="switchTab('rekap-tab')" id="btn-rekap-tab" class="tab-btn border-b-2 border-transparent text-slate-500 font-medium py-3 px-3 text-sm flex items-center gap-2">
+          <i class="fa-solid fa-table"></i> Rekap Data (<span id="dataCount">0</span>)
+        </button>
+        <button onclick="switchTab('settings-tab')" id="btn-settings-tab" class="tab-btn border-b-2 border-transparent text-slate-500 font-medium py-3 px-3 text-sm flex items-center gap-2">
+          <i class="fa-solid fa-sliders"></i> Pengaturan
+        </button>
+      </nav>
+
+      <div id="draftStatus" class="hidden sm:flex items-center gap-2 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 animate-pulse">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span>Draft Autosaved</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 py-6 flex-grow w-full">
+
+    <!-- TAB 1: FORM INPUT DATA -->
+    <section id="form-tab" class="tab-content animate-fade-in no-print">
+      <form id="healthForm" onsubmit="saveData(event)" class="space-y-6">
+
+        <div class="bg-teal-50 border border-teal-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Nama Puskesmas</label>
+            <input type="text" id="puskesmas" class="input-focus-effect w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Kabupaten / Kota</label>
+            <input type="text" id="kabkota" class="input-focus-effect w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Tahun Ajaran</label>
+            <input type="text" id="tahunAjaran" class="input-focus-effect w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm" required>
+          </div>
+        </div>
+
+        <!-- 1. Identitas Siswa & Sekolah -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h2 class="font-bold text-slate-800 text-base border-b pb-2">1. Identitas Siswa & Sekolah</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="lg:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Pilihan Sekolah *</label>
+              <select id="sekolah" class="input-focus-effect w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm" required>
+                <option value="">-- Pilih Sekolah --</option>
+                <option value="SDN 1 Sungai Nyamuk">SDN 1 Sungai Nyamuk</option>
+                <option value="SDN 2 Sungai Nyamuk">SDN 2 Sungai Nyamuk</option>
+                <option value="MI Raudhatul Aminin">MI Raudhatul Aminin</option>
+                <option value="SDN Sampanahan">SDN Sampanahan</option>
+                <option value="SDN Sampanahan Hilir">SDN Sampanahan Hilir</option>
+                <option value="MTs Darul Ulum">MTs Darul Ulum</option>
+                <option value="MTs Miftahul Khair">MTs Miftahul Khair</option>
+                <option value="SMP IT Raudhatul Aminin">SMP IT Raudhatul Aminin</option>
+                <option value="SMPN 2 Sampanahan">SMPN 2 Sampanahan</option>
+                <option value="SMAN 1 Sampanahan">SMAN 1 Sampanahan</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kelas *</label>
+              <input type="text" id="kelas" class="input-focus-effect w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm" placeholder="7A / 1" required>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Kelamin *</label>
+              <select id="jenisKelamin" class="input-focus-effect w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm" required>
+                <option value="L">Laki-Laki (L)</option>
+                <option value="P">Perempuan (P)</option>
+              </select>
+            </div>
+            <div class="lg:col-span-4">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Siswa *</label>
+              <input type="text" id="namaSiswa" class="input-focus-effect w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium" placeholder="Nama Lengkap Siswa" required>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Antropometri & Status Gizi -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h2 class="font-bold text-slate-800 text-base border-b pb-2">2. Antropometri & Status Gizi</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Berat Badan (BB) <span class="text-slate-400">(kg)</span></label>
+              <input type="number" step="0.1" id="bb" oninput="calculateIMT()" class="input-focus-effect w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" placeholder="45.5" required>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tinggi Badan (TB) <span class="text-slate-400">(cm)</span></label>
+              <input type="number" step="0.1" id="tb" oninput="calculateIMT()" class="input-focus-effect w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" placeholder="150" required>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nilai IMT <span class="text-slate-400">(kg/m²)</span></label>
+              <input type="text" id="imtResult" readonly class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-teal-700 cursor-not-allowed" placeholder="-">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Status Gizi (Kategori)</label>
+              <select id="statusGizi" class="w-full bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-slate-800" required>
+                <option value="SK">Sangat Kurus (SK)</option>
+                <option value="Kurus">Kurus</option>
+                <option value="Normal" selected>Normal</option>
+                <option value="Gemuk">Gemuk</option>
+                <option value="Obesitas">Obesitas</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Pemeriksaan Fisik -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h2 class="font-bold text-slate-800 text-base border-b pb-2">3. Pemeriksaan Fisik</h2>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="space-y-3 bg-slate-50 p-4 rounded-xl border">
+              <h3 class="text-xs font-bold text-teal-800 uppercase">Anemia & TD</h3>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Risiko Anemia</label>
+                <select id="risikoAnemia" class="w-full bg-white border rounded-lg px-3 py-1.5 text-sm">
+                  <option value="Tidak">Tidak</option>
+                  <option value="Ya">Ya</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Status Anemia</label>
+                <select id="anemia" class="w-full bg-white border rounded-lg px-3 py-1.5 text-sm">
+                  <option value="Tidak Anemia">Tidak Anemia</option>
+                  <option value="Ringan">Ringan</option>
+                  <option value="Sedang">Sedang</option>
+                  <option value="Berat">Berat</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Tekanan Darah Meningkat</label>
+                <select id="tekananDarah" class="w-full bg-white border rounded-lg px-3 py-1.5 text-sm">
+                  <option value="Tidak">Tidak</option>
+                  <option value="Ringan">Ringan</option>
+                  <option value="Sedang">Sedang</option>
+                  <option value="Berat">Berat</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="space-y-3 bg-slate-50 p-4 rounded-xl border">
+              <h3 class="text-xs font-bold text-teal-800 uppercase">Gigi & Mata</h3>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Karies Gigi</label>
+                <select id="karies" class="w-full bg-white border rounded-lg px-3 py-1.5 text-sm font-bold">
+                  <option value="<3">&lt;3 (Ringan)</option>
+                  <option value=">3">&gt;3 (Banyak)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Kelainan Refraksi</label>
+                <select id="mataRefraksi" class="w-full bg-white border rounded-lg px-3 py-1.5 text-sm">
+                  <option value="Tidak">Tidak</option>
+                  <option value="Ya">Ya</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Buta Warna</label>
+                  <select id="mataButaWarna" class="w-full bg-white border rounded-lg px-2 py-1.5 text-sm">
+                    <option value="Tidak">Tidak</option>
+                    <option value="Ya">Ya</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Infeksi Mata</label>
+                  <select id="mataInfeksi" class="w-full bg-white border rounded-lg px-2 py-1.5 text-sm">
+                    <option value="Tidak">Tidak</option>
+                    <option value="Ya">Ya</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-3 bg-slate-50 p-4 rounded-xl border">
+              <h3 class="text-xs font-bold text-teal-800 uppercase">Telinga & Kespro</h3>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Serumen Telinga</label>
+                <select id="telingaSerumen" class="w-full bg-white border rounded-lg px-3 py-1.5 text-sm">
+                  <option value="Tidak">Tidak</option>
+                  <option value="Ya">Ya</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Gangguan Pendengaran</label>
+                <select id="telingaGangguan" class="w-full bg-white border rounded-lg px-3 py-1.5 text-sm">
+                  <option value="Tidak">Tidak</option>
+                  <option value="Ya">Ya</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Gangguan Kespro</label>
+                <select id="gangguanKespro" class="w-full bg-white border rounded-lg px-3 py-1.5 text-sm">
+                  <option value="Tidak">Tidak</option>
+                  <option value="Ya">Ya</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Perilaku Berisiko & SDQ Mental -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h2 class="font-bold text-slate-800 text-base border-b pb-2">4. Perilaku Berisiko & SDQ Mental</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-slate-50 p-4 rounded-xl border space-y-2 text-xs">
+              <h3 class="font-bold text-teal-800 uppercase mb-2">Perilaku Berisiko</h3>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block font-medium mb-1">Sarapan</label>
+                  <select id="sarapan" class="w-full bg-white border rounded px-2 py-1"><option value="Ya">Ya</option><option value="Tidak">Tidak</option></select>
+                </div>
+                <div>
+                  <label class="block font-medium mb-1">Jajan Sekolah</label>
+                  <select id="jajan" class="w-full bg-white border rounded px-2 py-1"><option value="Ya">Ya</option><option value="Tidak">Tidak</option></select>
+                </div>
+                <div>
+                  <label class="block font-medium mb-1">Merokok</label>
+                  <select id="merokok" class="w-full bg-white border rounded px-2 py-1"><option value="Tidak">Tidak</option><option value="Ya">Ya</option></select>
+                </div>
+                <div>
+                  <label class="block font-medium mb-1">Alkohol</label>
+                  <select id="alkohol" class="w-full bg-white border rounded px-2 py-1"><option value="Tidak">Tidak</option><option value="Ya">Ya</option></select>
+                </div>
+                <div class="col-span-2">
+                  <label class="block font-medium mb-1">NAPZA</label>
+                  <select id="napza" class="w-full bg-white border rounded px-2 py-1"><option value="Tidak">Tidak</option><option value="Ya">Ya</option></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-xl border space-y-3">
+              <h3 class="text-xs font-bold text-teal-800 uppercase">Mental Emosional (SDQ) & Kebugaran</h3>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Indikator SDQ Bermasalah</label>
+                <div class="flex flex-wrap gap-2 text-xs">
+                  <label class="flex items-center gap-1 bg-white border px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" id="sdq_E" value="E"> E</label>
+                  <label class="flex items-center gap-1 bg-white border px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" id="sdq_C" value="C"> C</label>
+                  <label class="flex items-center gap-1 bg-white border px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" id="sdq_H" value="H"> H</label>
+                  <label class="flex items-center gap-1 bg-white border px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" id="sdq_P" value="P"> P</label>
+                  <label class="flex items-center gap-1 bg-white border px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" id="sdq_Pr" value="Pr"> Pr</label>
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Kebugaran Jasmani</label>
+                <select id="kebugaran" class="w-full bg-white border rounded-lg px-3 py-1.5 text-sm">
+                  <option value="Baik">Baik</option>
+                  <option value="Kurang / Kurang Sekali">Kurang / Kurang Sekali</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Tindak Lanjut -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h2 class="font-bold text-slate-800 text-base border-b pb-2">5. Tindak Lanjut & Intervensi</h2>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Di Rujuk</label>
+              <select id="dirujuk" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm"><option value="Tidak">Tidak</option><option value="Ya">Ya</option></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Imunisasi</label>
+              <select id="imunisasi" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm"><option value="Tidak">Tidak</option><option value="Ya">Ya</option></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Pemberian TTD</label>
+              <select id="pemberianTTD" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm"><option value="Tidak">Tidak</option><option value="Ya">Ya</option></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Obat Cacing</label>
+              <select id="obatCacing" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm"><option value="Tidak">Tidak</option><option value="Ya">Ya</option></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" onclick="clearFormDraft()" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold hover:bg-slate-100">
+            Reset Form
+          </button>
+          <button type="submit" id="btnSubmit" class="px-7 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow flex items-center gap-2">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Skrining
+          </button>
+        </div>
+
+      </form>
+    </section>
+
+    <!-- TAB 2: DASHBOARD VISUAL -->
+    <section id="dashboard-tab" class="tab-content hidden animate-fade-in no-print space-y-6">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <div class="p-3 bg-teal-100 text-teal-700 rounded-xl"><i class="fa-solid fa-users text-xl"></i></div>
+          <div>
+            <p class="text-xs font-medium text-slate-500">Total Skrining</p>
+            <h3 id="cardTotalSiswa" class="text-xl font-bold text-slate-800">0</h3>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <div class="p-3 bg-rose-100 text-rose-700 rounded-xl"><i class="fa-solid fa-notes-medical text-xl"></i></div>
+          <div>
+            <p class="text-xs font-medium text-slate-500">Siswa Dirujuk</p>
+            <h3 id="cardTotalDirujuk" class="text-xl font-bold text-rose-600">0</h3>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <div class="p-3 bg-amber-100 text-amber-700 rounded-xl"><i class="fa-solid fa-tooth text-xl"></i></div>
+          <div>
+            <p class="text-xs font-medium text-slate-500">Karies Tinggi (&gt;3)</p>
+            <h3 id="cardTotalKaries" class="text-xl font-bold text-amber-600">0</h3>
+          </div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-3">
+          <div class="p-3 bg-purple-100 text-purple-700 rounded-xl"><i class="fa-solid fa-droplet text-xl"></i></div>
+          <div>
+            <p class="text-xs font-medium text-slate-500">Risiko Anemia</p>
+            <h3 id="cardTotalAnemia" class="text-xl font-bold text-purple-600">0</h3>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-chart-pie text-teal-600"></i> Distribusi Status Gizi
+          </h3>
+          <div class="relative h-64 flex justify-center items-center">
+            <canvas id="giziChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 lg:col-span-2">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-chart-simple text-teal-600"></i> Indikator Kesehatan Utama
+          </h3>
+          <div class="relative h-64">
+            <canvas id="indikatorChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: REKAP DATA & DYNAMIC MATRIX -->
+    <section id="rekap-tab" class="tab-content hidden animate-fade-in">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        
+        <div class="action-bar flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-4">
+          <div>
+            <h2 id="rekapTitle" class="text-lg font-bold text-slate-800">Rekapitulasi Total Semua Sekolah</h2>
+            <p id="rekapDesc" class="text-xs text-slate-500">Pilih salah satu sekolah pada filter untuk melihat nama & detail siswa.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="downloadExcelXLSX()" class="btn-bounce px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-file-excel"></i> Excel (.xlsx)
+            </button>
+            <button onclick="downloadPDF()" class="btn-bounce px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-file-pdf"></i> PDF
+            </button>
+            <button onclick="window.print()" class="btn-bounce px-3.5 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-print"></i> Cetak
+            </button>
+          </div>
+        </div>
+
+        <div class="action-bar grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <select id="filterSekolah" onchange="handleSchoolChange()" class="input-focus-effect bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold">
+            <option value="">-- SEMUA SEKOLAH (Tampilan Agregat Total) --</option>
+            <option value="SDN 1 Sungai Nyamuk">SDN 1 Sungai Nyamuk</option>
+            <option value="SDN 2 Sungai Nyamuk">SDN 2 Sungai Nyamuk</option>
+            <option value="MI Raudhatul Aminin">MI Raudhatul Aminin</option>
+            <option value="SDN Sampanahan">SDN Sampanahan</option>
+            <option value="SDN Sampanahan Hilir">SDN Sampanahan Hilir</option>
+            <option value="MTs Darul Ulum">MTs Darul Ulum</option>
+            <option value="MTs Miftahul Khair">MTs Miftahul Khair</option>
+            <option value="SMP IT Raudhatul Aminin">SMP IT Raudhatul Aminin</option>
+            <option value="SMPN 2 Sampanahan">SMPN 2 Sampanahan</option>
+            <option value="SMAN 1 Sampanahan">SMAN 1 Sampanahan</option>
+          </select>
+
+          <select id="filterKelas" onchange="filterTableList()" class="input-focus-effect bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold" disabled>
+            <option value="">-- Semua Kelas --</option>
+          </select>
+
+          <input type="text" id="searchInput" oninput="filterTableList()" placeholder="Cari nama sekolah / siswa..." class="input-focus-effect bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs">
+        </div>
+
+        <!-- Export PDF / Printable Table -->
+        <div id="pdfExportArea">
+          <div class="text-center my-3 hidden print-only">
+            <h2 class="font-bold text-sm uppercase">Laporan Kegiatan Kesehatan Anak Usia Sekolah dan Remaja di Sekolah</h2>
+            <p id="printSubTitle" class="text-xs font-medium">Puskesmas Sampanahan - Kab. Kotabaru</p>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[520px]">
+            <table id="matrixTable" class="print-table w-full text-left text-xs text-slate-700 whitespace-nowrap border-collapse">
+              <thead id="tableHeader" class="bg-teal-800 text-white uppercase text-[9px] font-bold sticky top-0 z-30 shadow-md">
+              </thead>
+              <tbody id="tableBody" class="divide-y divide-slate-200">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TAB 4: PENGATURAN -->
+    <section id="settings-tab" class="tab-content hidden animate-fade-in no-print">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">Pengaturan Informasi Default</h2>
+          <p class="text-xs text-slate-500">Sesuaikan nama Puskesmas dan Kabupaten/Kota default.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Default Nama Puskesmas</label>
+            <input type="text" id="settingPuskesmas" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Default Kabupaten / Kota</label>
+            <input type="text" id="settingKabKota" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm">
+          </div>
+        </div>
+
+        <button onclick="saveSettings()" class="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold">
+          Simpan Pengaturan Default
+        </button>
+
+        <hr class="border-slate-200">
+
+        <div class="bg-slate-50 p-4 rounded-xl border flex items-center justify-between">
+          <div>
+            <span class="font-bold text-sm">SipKemas Web App <span class="bg-teal-100 text-teal-800 text-[10px] px-2 py-0.5 rounded-full font-bold">v2.1.0</span></span>
+            <p class="text-xs text-slate-500">GitHub Pages Static App with Firestore Realtime Sync Engine.</p>
+          </div>
+          <i class="fa-brands fa-github text-slate-600 text-2xl"></i>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t py-4 text-center text-xs text-slate-500 no-print flex justify-between max-w-7xl mx-auto px-4 w-full">
+    <p>&copy; 2026 SipKemas - Skrining Kesehatan Sekolah.</p>
+    <span class="font-mono text-[11px]">it.barokah.net • v2.1.0</span>
+  </footer>
+
+  <!-- App Script Logic -->
+  <script>
+    // =========================================================================
+    // 1. FIREBASE CONFIG (skrining-fda27)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyBWGE_UjVOywWdKDUp4EoJFJZ2iV0yNMjg",
+      authDomain: "skrining-fda27.firebaseapp.com",
+      projectId: "skrining-fda27",
+      storageBucket: "skrining-fda27.firebasestorage.app",
+      messagingSenderId: "955305348652",
+      appId: "1:955305348652:web:3ba2ba3f0383e28a9dcb89",
+      measurementId: "G-B2YM7J9TQM"
+    };
+
+    let db = null;
+    let rawRecords = [];
+
+    try {
+      if (typeof firebase !== 'undefined') {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+      }
+    } catch (e) {
+      console.error("Firebase init error:", e);
+    }
+
+    // =========================================================================
+    // 2. APP STATE
+    // =========================================================================
+    const SETTINGS_KEY = 'skrining_settings';
+    const DRAFT_KEY = 'skrining_form_draft';
+
+    let currentViewObj = { isAgregat: true, data: [] };
+    let giziChartInstance = null;
+    let indikatorChartInstance = null;
+
+    let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {
+      puskesmas: 'Puskesmas Sampanahan',
+      kabkota: 'Kab. Kotabaru',
+      tahunAjaran: '2025/2026'
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('puskesmas').value = settings.puskesmas;
+      document.getElementById('kabkota').value = settings.kabkota;
+      document.getElementById('tahunAjaran').value = settings.tahunAjaran;
+      document.getElementById('settingPuskesmas').value = settings.puskesmas;
+      document.getElementById('settingKabKota').value = settings.kabkota;
+      document.getElementById('headerPuskesmas').textContent = `${settings.puskesmas} - ${settings.kabkota}`;
+      document.getElementById('printSubTitle').textContent = `${settings.puskesmas} - ${settings.kabkota}`;
+      
+      restoreFormDraft();
+      attachAutoSaveListeners();
+      initFirebaseListener();
+    });
+
+    function showToast(message, isSuccess = true) {
+      const toast = document.getElementById('toastNotification');
+      document.getElementById('toastMessage').textContent = message;
+      document.getElementById('toastIcon').className = isSuccess ? "fa-solid fa-check text-teal-400" : "fa-solid fa-xmark text-rose-400";
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 3500);
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('border-teal-600', 'text-teal-700', 'font-semibold'));
+
+      document.getElementById(tabId).classList.remove('hidden');
+      document.getElementById(`btn-${tabId}`).classList.add('border-teal-600', 'text-teal-700', 'font-semibold');
+
+      if (tabId === 'rekap-tab' || tabId === 'dashboard-tab') {
+        handleSchoolChange();
+      }
+    }
+
+    // =========================================================================
+    // 3. FIRESTORE REALTIME ENGINE
+    // =========================================================================
+    function initFirebaseListener() {
+      if (!db) {
+        document.getElementById('cloudStatusText').textContent = "Database Offline";
+        return;
+      }
+
+      db.collection("skrining_data").orderBy("createdAt", "desc")
+        .onSnapshot((snapshot) => {
+          rawRecords = [];
+          snapshot.forEach(doc => {
+            rawRecords.push({ docId: doc.id, ...doc.data() });
+          });
+
+          document.getElementById('cloudStatusText').textContent = `Live Sync (${rawRecords.length} Data)`;
+          handleSchoolChange();
+        }, (error) => {
+          console.error("Firestore Listener Error:", error);
+          document.getElementById('cloudStatusText').textContent = "Sync Error / Terkunci";
+        });
+    }
+
+    function handleSchoolChange() {
+      const selectedSchool = document.getElementById('filterSekolah').value;
+
+      if (!selectedSchool) {
+        currentViewObj = {
+          isAgregat: true,
+          data: computeAgregatStats(rawRecords)
+        };
+        const filterKelas = document.getElementById('filterKelas');
+        filterKelas.innerHTML = '<option value="">-- Semua Kelas --</option>';
+        filterKelas.disabled = true;
+      } else {
+        const filteredList = rawRecords.filter(item => item.sekolah === selectedSchool);
+        currentViewObj = {
+          isAgregat: false,
+          data: filteredList
+        };
+        populateKelasDropdown(filteredList);
+      }
+
+      filterTableList();
+    }
+
+    function populateKelasDropdown(dataList) {
+      const filterKelasSelect = document.getElementById('filterKelas');
+      filterKelasSelect.innerHTML = '<option value="">-- Semua Kelas --</option>';
+
+      if (!dataList || dataList.length === 0) {
+        filterKelasSelect.disabled = true;
+        return;
+      }
+
+      const setKelas = new Set();
+      dataList.forEach(item => {
+        if (item.kelas && item.kelas !== '-') setKelas.add(item.kelas);
+      });
+
+      if (setKelas.size > 0) {
+        filterKelasSelect.disabled = false;
+        Array.from(setKelas).sort().forEach(kls => {
+          const opt = document.createElement('option');
+          opt.value = kls;
+          opt.textContent = `Kelas ${kls}`;
+          filterKelasSelect.appendChild(opt);
+        });
+      } else {
+        filterKelasSelect.disabled = true;
+      }
+    }
+
+    function computeAgregatStats(records) {
+      const grouped = {};
+      records.forEach(item => {
+        const sch = item.sekolah || 'Lainnya';
+        if (!grouped[sch]) {
+          grouped[sch] = {
+            sekolah: sch, pesertaL: 0, pesertaP: 0, sk: 0, k: 0, g: 0, o: 0,
+            risikoAnemia: 0, anemia: 0, tdRingan: 0, tdSedang: 0, tdBerat: 0,
+            kariesKurang3: 0, kariesLebih3: 0, mataRefraksi: 0, mataButaWarna: 0, mataInfeksi: 0,
+            telingaSerumen: 0, telingaGangguan: 0, sarapan: 0, jajan: 0, merokok: 0, alkohol: 0, napza: 0,
+            totalKespro: 0, sdqE: 0, sdqC: 0, sdQH: 0, sdqP: 0, sdqPr: 0,
+            kebugaranBaik: 0, kebugaranKurang: 0, dirujuk: 0, imunisasi: 0, pemberianTTD: 0, obatCacing: 0
+          };
+        }
+        const g = grouped[sch];
+        if (item.jenisKelamin === 'L') g.pesertaL++; else g.pesertaP++;
+        if (item.statusGizi === 'SK') g.sk++;
+        if (item.statusGizi === 'Kurus') g.k++;
+        if (item.statusGizi === 'Gemuk') g.g++;
+        if (item.statusGizi === 'Obesitas') g.o++;
+        if (item.risikoAnemia === 'Ya') g.risikoAnemia++;
+        if (item.anemia && item.anemia !== 'Tidak Anemia') g.anemia++;
+        if (item.tekananDarah === 'Ringan') g.tdRingan++;
+        if (item.tekananDarah === 'Sedang') g.tdSedang++;
+        if (item.tekananDarah === 'Berat') g.tdBerat++;
+        if (item.karies === '<3') g.kariesKurang3++;
+        if (item.karies === '>3') g.kariesLebih3++;
+        if (item.mataRefraksi === 'Ya') g.mataRefraksi++;
+        if (item.mataButaWarna === 'Ya') g.mataButaWarna++;
+        if (item.mataInfeksi === 'Ya') g.mataInfeksi++;
+        if (item.telingaSerumen === 'Ya') g.telingaSerumen++;
+        if (item.telingaGangguan === 'Ya') g.telingaGangguan++;
+        if (item.sarapan === 'Ya') g.sarapan++;
+        if (item.jajan === 'Ya') g.jajan++;
+        if (item.merokok === 'Ya') g.merokok++;
+        if (item.alkohol === 'Ya') g.alkohol++;
+        if (item.napza === 'Ya') g.napza++;
+        if (item.gangguanKespro === 'Ya') g.totalKespro++;
+        if (item.sdq && item.sdq.includes('E')) g.sdqE++;
+        if (item.sdq && item.sdq.includes('C')) g.sdqC++;
+        if (item.sdq && item.sdq.includes('H')) g.sdQH++;
+        if (item.sdq && item.sdq.includes('P')) g.sdqP++;
+        if (item.sdq && item.sdq.includes('Pr')) g.sdqPr++;
+        if (item.kebugaran === 'Baik') g.kebugaranBaik++; else g.kebugaranKurang++;
+        if (item.dirujuk === 'Ya') g.dirujuk++;
+        if (item.imunisasi === 'Ya') g.imunisasi++;
+        if (item.pemberianTTD === 'Ya') g.pemberianTTD++;
+        if (item.obatCacing === 'Ya') g.obatCacing++;
+      });
+      return Object.values(grouped);
+    }
+
+    // =========================================================================
+    // 4. CHART & ANALYTICS
+    // =========================================================================
+    function renderDashboardCharts(resObj) {
+      const dataList = resObj.data || [];
+      let statGizi = { sk: 0, k: 0, normal: 0, g: 0, o: 0 };
+      let totalSiswa = 0, totalDirujuk = 0, totalKaries = 0, totalAnemia = 0;
+      let indikator = { karies: 0, anemia: 0, refraksi: 0, merokok: 0 };
+
+      if (resObj.isAgregat) {
+        dataList.forEach(item => {
+          totalSiswa += ((item.pesertaL || 0) + (item.pesertaP || 0));
+          totalDirujuk += (item.dirujuk || 0);
+          totalKaries += (item.kariesLebih3 || 0);
+          totalAnemia += (item.risikoAnemia || 0);
+
+          statGizi.sk += (item.sk || 0);
+          statGizi.k += (item.k || 0);
+          statGizi.g += (item.g || 0);
+          statGizi.o += (item.o || 0);
+
+          indikator.karies += (item.kariesLebih3 || 0);
+          indikator.anemia += (item.risikoAnemia || 0);
+          indikator.refraksi += (item.mataRefraksi || 0);
+          indikator.merokok += (item.merokok || 0);
+        });
+        statGizi.normal = totalSiswa - (statGizi.sk + statGizi.k + statGizi.g + statGizi.o);
+      } else {
+        totalSiswa = dataList.length;
+        dataList.forEach(item => {
+          if (item.dirujuk === 'Ya') totalDirujuk++;
+          if (item.karies === '>3') { totalKaries++; indikator.karies++; }
+          if (item.risikoAnemia === 'Ya') { totalAnemia++; indikator.anemia++; }
+          if (item.mataRefraksi === 'Ya') indikator.refraksi++;
+          if (item.merokok === 'Ya') indikator.merokok++;
+
+          if (item.statusGizi === 'SK') statGizi.sk++;
+          else if (item.statusGizi === 'Kurus') statGizi.k++;
+          else if (item.statusGizi === 'Gemuk') statGizi.g++;
+          else if (item.statusGizi === 'Obesitas') statGizi.o++;
+          else statGizi.normal++;
+        });
+      }
+
+      document.getElementById('cardTotalSiswa').textContent = totalSiswa;
+      document.getElementById('cardTotalDirujuk').textContent = totalDirujuk;
+      document.getElementById('cardTotalKaries').textContent = totalKaries;
+      document.getElementById('cardTotalAnemia').textContent = totalAnemia;
+
+      const ctxGizi = document.getElementById('giziChart').getContext('2d');
+      if (giziChartInstance) giziChartInstance.destroy();
+
+      giziChartInstance = new Chart(ctxGizi, {
+        type: 'doughnut',
+        data: {
+          labels: ['Sangat Kurus', 'Kurus', 'Normal', 'Gemuk', 'Obesitas'],
+          datasets: [{
+            data: [statGizi.sk, statGizi.k, statGizi.normal > 0 ? statGizi.normal : 0, statGizi.g, statGizi.o],
+            backgroundColor: ['#a855f7', '#f59e0b', '#10b981', '#f97316', '#ef4444']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      const ctxIndikator = document.getElementById('indikatorChart').getContext('2d');
+      if (indikatorChartInstance) indikatorChartInstance.destroy();
+
+      indikatorChartInstance = new Chart(ctxIndikator, {
+        type: 'bar',
+        data: {
+          labels: ['Karies >3', 'Risiko Anemia', 'Kelainan Refraksi', 'Merokok'],
+          datasets: [{
+            label: 'Jumlah Siswa / Kasus',
+            data: [indikator.karies, indikator.anemia, indikator.refraksi, indikator.merokok],
+            backgroundColor: ['#f59e0b', '#a855f7', '#3b82f6', '#ef4444']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+      });
+    }
+
+    // =========================================================================
+    // 5. RENDER TABEL MATRIX
+    // =========================================================================
+    function renderDynamicTable(resObj) {
+      const thead = document.getElementById('tableHeader');
+      const tbody = document.getElementById('tableBody');
+      const title = document.getElementById('rekapTitle');
+      const desc = document.getElementById('rekapDesc');
+
+      const isAgregat = resObj.isAgregat;
+      const dataList = resObj.data || [];
+
+      document.getElementById('dataCount').textContent = dataList.length;
+
+      if (isAgregat) {
+        title.textContent = "Rekapitulasi Total Semua Sekolah";
+        desc.textContent = "Pilih salah satu sekolah pada filter untuk melihat nama & detail siswa.";
+
+        thead.innerHTML = `
+          <tr>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800 sticky left-0 z-40 w-10">no</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800 sticky left-10 z-40 min-w-[180px] sticky-col-shadow">nama sekolah</th>
+            <th colspan="3" class="p-2 border border-teal-700 text-center bg-teal-900">jumlah sasaran peserta</th>
+            <th colspan="6" class="p-2 border border-teal-700 text-center bg-teal-800">penilaian status gizi</th>
+            <th colspan="3" class="p-2 border border-teal-700 text-center bg-teal-800">tekanan darah meningkat</th>
+            <th colspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">kari es</th>
+            <th colspan="3" class="p-2 border border-teal-700 text-center bg-teal-800">mata / penglihatan</th>
+            <th colspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">telinga / pendengaran</th>
+            <th colspan="5" class="p-2 border border-teal-700 text-center bg-teal-800">perilaku berisiko</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-emerald-900">kespro (total L+P)</th>
+            <th colspan="5" class="p-2 border border-teal-700 text-center bg-teal-800">gangguan mental emosional (SDQ)</th>
+            <th colspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">kebugaran jasmani</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">dirujuk</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">imunisasi</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">pemberian ttd</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">obat cacing</th>
+          </tr>
+          <tr class="bg-teal-700">
+            <th class="p-1 border border-teal-600 text-center bg-teal-900">L</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-900">P</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-900">Total</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">sk</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">k</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">g</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">o</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">resiko anemia</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">anemia</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">ringan</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">sedang</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">berat</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">&lt;3</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">&gt;3</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">refraksi</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">buta warna</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">infeksi</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">serumen</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">pendengaran</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">sarapan</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">jajan</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">merokok</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">alkohol</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">napza</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">e</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">c</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">h</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">p</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">pr</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">baik</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">kurang</th>
+          </tr>
+        `;
+
+        if (dataList.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="38" class="text-center py-6 text-slate-400">Belum ada data sekolah.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = dataList.map((item, index) => `
+          <tr class="hover:bg-slate-50 transition text-center">
+            <td class="p-2 border border-slate-200 font-semibold bg-white sticky left-0 z-10 w-10">${index + 1}</td>
+            <td class="p-2 border border-slate-200 font-bold text-left text-teal-800 bg-white sticky left-10 z-10 min-w-[180px] sticky-col-shadow">${item.sekolah}</td>
+            <td class="p-1 border border-slate-200 font-bold bg-teal-50">${item.pesertaL || 0}</td>
+            <td class="p-1 border border-slate-200 font-bold bg-teal-50">${item.pesertaP || 0}</td>
+            <td class="p-1 border border-slate-200 font-bold bg-teal-100 text-teal-900">${(item.pesertaL || 0) + (item.pesertaP || 0)}</td>
+            <td class="p-1 border border-slate-200">${item.sk || 0}</td>
+            <td class="p-1 border border-slate-200">${item.k || 0}</td>
+            <td class="p-1 border border-slate-200">${item.g || 0}</td>
+            <td class="p-1 border border-slate-200">${item.o || 0}</td>
+            <td class="p-1 border border-slate-200">${item.risikoAnemia || 0}</td>
+            <td class="p-1 border border-slate-200">${item.anemia || 0}</td>
+            <td class="p-1 border border-slate-200">${item.tdRingan || 0}</td>
+            <td class="p-1 border border-slate-200">${item.tdSedang || 0}</td>
+            <td class="p-1 border border-slate-200">${item.tdBerat || 0}</td>
+            <td class="p-1 border border-slate-200">${item.kariesKurang3 || 0}</td>
+            <td class="p-1 border border-slate-200 font-bold text-rose-600">${item.kariesLebih3 || 0}</td>
+            <td class="p-1 border border-slate-200">${item.mataRefraksi || 0}</td>
+            <td class="p-1 border border-slate-200">${item.mataButaWarna || 0}</td>
+            <td class="p-1 border border-slate-200">${item.mataInfeksi || 0}</td>
+            <td class="p-1 border border-slate-200">${item.telingaSerumen || 0}</td>
+            <td class="p-1 border border-slate-200">${item.telingaGangguan || 0}</td>
+            <td class="p-1 border border-slate-200">${item.sarapan || 0}</td>
+            <td class="p-1 border border-slate-200">${item.jajan || 0}</td>
+            <td class="p-1 border border-slate-200">${item.merokok || 0}</td>
+            <td class="p-1 border border-slate-200">${item.alkohol || 0}</td>
+            <td class="p-1 border border-slate-200">${item.napza || 0}</td>
+            <td class="p-1 border border-slate-200 font-bold bg-emerald-100 text-emerald-900">${item.totalKespro || 0}</td>
+            <td class="p-1 border border-slate-200">${item.sdqE || 0}</td>
+            <td class="p-1 border border-slate-200">${item.sdqC || 0}</td>
+            <td class="p-1 border border-slate-200">${item.sdQH || 0}</td>
+            <td class="p-1 border border-slate-200">${item.sdqP || 0}</td>
+            <td class="p-1 border border-slate-200">${item.sdqPr || 0}</td>
+            <td class="p-1 border border-slate-200">${item.kebugaranBaik || 0}</td>
+            <td class="p-1 border border-slate-200">${item.kebugaranKurang || 0}</td>
+            <td class="p-1 border border-slate-200">${item.dirujuk || 0}</td>
+            <td class="p-1 border border-slate-200">${item.imunisasi || 0}</td>
+            <td class="p-1 border border-slate-200">${item.pemberianTTD || 0}</td>
+            <td class="p-1 border border-slate-200">${item.obatCacing || 0}</td>
+          </tr>
+        `).join('');
+      } else {
+        const filterKelasVal = document.getElementById('filterKelas').value;
+        title.textContent = `Detail Siswa Skrining - ${document.getElementById('filterSekolah').value}` + (filterKelasVal ? ` (Kelas ${filterKelasVal})` : '');
+        desc.textContent = "Menampilkan Rincian Nama Siswa, Kelas, Jenis Kelamin, lengkap dengan indikator hasil.";
+
+        thead.innerHTML = `
+          <tr>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800 sticky left-0 z-40 w-10">no</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800 sticky left-10 z-40 min-w-[180px] sticky-col-shadow">nama siswa</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">kelas</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">L/P</th>
+            <th colspan="6" class="p-2 border border-teal-700 text-center bg-teal-800">penilaian status gizi</th>
+            <th colspan="3" class="p-2 border border-teal-700 text-center bg-teal-800">tekanan darah meningkat</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">kari es</th>
+            <th colspan="3" class="p-2 border border-teal-700 text-center bg-teal-800">mata / penglihatan</th>
+            <th colspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">telinga / pendengaran</th>
+            <th colspan="5" class="p-2 border border-teal-700 text-center bg-teal-800">perilaku berisiko</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">kespro</th>
+            <th colspan="5" class="p-2 border border-teal-700 text-center bg-teal-800">gangguan mental emosional</th>
+            <th colspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">kebugaran jasmani</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">dirujuk</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">imunisasi</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">pemberian ttd</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">obat cacing</th>
+          </tr>
+          <tr class="bg-teal-700">
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">sk</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">k</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">g</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">o</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">resiko anemia</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">anemia</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">ringan</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">sedang</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">berat</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">refraksi</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">buta warna</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">infeksi</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">serumen</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">pendengaran</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">sarapan</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">jajan</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">merokok</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">alkohol</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">napza</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">e</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">c</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">h</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">p</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">pr</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">baik</th>
+            <th class="p-1 border border-teal-600 text-center bg-teal-700">kurang</th>
+          </tr>
+        `;
+
+        if (dataList.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="37" class="text-center py-6 text-slate-400">Tidak ada data siswa ditemukan untuk sekolah ini.</td></tr>`;
+          return;
+        }
+
+        function m(cond) { 
+          return (cond === true || cond === "Ya" || cond === "✓") ? "✓" : "-"; 
+        }
+
+        tbody.innerHTML = dataList.map((item, index) => `
+          <tr class="hover:bg-slate-50 transition text-center">
+            <td class="p-2 border border-slate-200 font-semibold bg-white sticky left-0 z-10 w-10">${index + 1}</td>
+            <td class="p-2 border border-slate-200 font-bold text-left text-slate-800 bg-white sticky left-10 z-10 min-w-[180px] sticky-col-shadow">${item.namaSiswa || '-'}</td>
+            <td class="p-2 border border-slate-200 font-medium text-slate-700">${item.kelas || '-'}</td>
+            <td class="p-2 border border-slate-200 font-bold ${item.jenisKelamin === 'L' ? 'text-blue-600' : 'text-pink-600'}">${item.jenisKelamin || '-'}</td>
+            <td class="p-1 border border-slate-200">${m(item.statusGizi === 'SK')}</td>
+            <td class="p-1 border border-slate-200">${m(item.statusGizi === 'Kurus')}</td>
+            <td class="p-1 border border-slate-200">${m(item.statusGizi === 'Gemuk')}</td>
+            <td class="p-1 border border-slate-200">${m(item.statusGizi === 'Obesitas')}</td>
+            <td class="p-1 border border-slate-200">${m(item.risikoAnemia)}</td>
+            <td class="p-1 border border-slate-200">${item.anemia || '-'}</td>
+            <td class="p-1 border border-slate-200">${m(item.tekananDarah === 'Ringan')}</td>
+            <td class="p-1 border border-slate-200">${m(item.tekananDarah === 'Sedang')}</td>
+            <td class="p-1 border border-slate-200">${m(item.tekananDarah === 'Berat')}</td>
+            <td class="p-1 border border-slate-200 font-bold ${item.karies === '>3' ? 'text-rose-600' : 'text-slate-700'}">${item.karies || '-'}</td>
+            <td class="p-1 border border-slate-200">${m(item.mataRefraksi)}</td>
+            <td class="p-1 border border-slate-200">${m(item.mataButaWarna)}</td>
+            <td class="p-1 border border-slate-200">${m(item.mataInfeksi)}</td>
+            <td class="p-1 border border-slate-200">${m(item.telingaSerumen)}</td>
+            <td class="p-1 border border-slate-200">${m(item.telingaGangguan)}</td>
+            <td class="p-1 border border-slate-200">${m(item.sarapan)}</td>
+            <td class="p-1 border border-slate-200">${m(item.jajan)}</td>
+            <td class="p-1 border border-slate-200">${m(item.merokok)}</td>
+            <td class="p-1 border border-slate-200">${m(item.alkohol)}</td>
+            <td class="p-1 border border-slate-200">${m(item.napza)}</td>
+            <td class="p-1 border border-slate-200">${m(item.gangguanKespro)}</td>
+            <td class="p-1 border border-slate-200">${m(item.sdq && item.sdq.includes('E'))}</td>
+            <td class="p-1 border border-slate-200">${m(item.sdq && item.sdq.includes('C'))}</td>
+            <td class="p-1 border border-slate-200">${m(item.sdq && item.sdq.includes('H'))}</td>
+            <td class="p-1 border border-slate-200">${m(item.sdq && item.sdq.includes('P'))}</td>
+            <td class="p-1 border border-slate-200">${m(item.sdq && item.sdq.includes('Pr'))}</td>
+            <td class="p-1 border border-slate-200">${m(item.kebugaran === 'Baik')}</td>
+            <td class="p-1 border border-slate-200">${m(item.kebugaran && item.kebugaran.includes('Kurang'))}</td>
+            <td class="p-1 border border-slate-200">${m(item.dirujuk)}</td>
+            <td class="p-1 border border-slate-200">${m(item.imunisasi)}</td>
+            <td class="p-1 border border-slate-200">${m(item.pemberianTTD)}</td>
+            <td class="p-1 border border-slate-200">${m(item.obatCacing)}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function filterTableList() {
+      const query = (document.getElementById('searchInput').value || "").toLowerCase();
+      const filterKelasVal = document.getElementById('filterKelas').value;
+
+      if (!currentViewObj || !currentViewObj.data) return;
+
+      const cloneObj = JSON.parse(JSON.stringify(currentViewObj));
+
+      if (cloneObj.isAgregat) {
+        cloneObj.data = cloneObj.data.filter(item => (item.sekolah || "").toLowerCase().includes(query));
+      } else {
+        cloneObj.data = cloneObj.data.filter(item => {
+          const matchNama = (item.namaSiswa || "").toLowerCase().includes(query);
+          const matchKelas = filterKelasVal === "" || item.kelas === filterKelasVal;
+          return matchNama && matchKelas;
+        });
+      }
+
+      renderDynamicTable(cloneObj);
+      renderDashboardCharts(cloneObj);
+    }
+
+    // =========================================================================
+    // 6. SIMPAN DATA KE FIREBASE
+    // =========================================================================
+    function saveData(e) {
+      e.preventDefault();
+
+      const btn = document.getElementById('btnSubmit');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+
+      const sdqList = [];
+      ['E', 'C', 'H', 'P', 'Pr'].forEach(code => {
+        const el = document.getElementById(`sdq_${code}`);
+        if (el && el.checked) sdqList.push(code);
+      });
+
+      const newItem = {
+        puskesmas: document.getElementById('puskesmas')?.value || '',
+        kabkota: document.getElementById('kabkota')?.value || '',
+        tahunAjaran: document.getElementById('tahunAjaran')?.value || '',
+        sekolah: document.getElementById('sekolah')?.value || '',
+        kelas: document.getElementById('kelas')?.value || '',
+        jenisKelamin: document.getElementById('jenisKelamin')?.value || 'L',
+        namaSiswa: document.getElementById('namaSiswa')?.value || '',
+        bb: parseFloat(document.getElementById('bb')?.value) || 0,
+        tb: parseFloat(document.getElementById('tb')?.value) || 0,
+        imt: document.getElementById('imtResult')?.value || '-',
+        statusGizi: document.getElementById('statusGizi')?.value || 'Normal',
+        risikoAnemia: document.getElementById('risikoAnemia')?.value || 'Tidak',
+        anemia: document.getElementById('anemia')?.value || 'Tidak Anemia',
+        tekananDarah: document.getElementById('tekananDarah')?.value || 'Tidak',
+        karies: document.getElementById('karies')?.value || '<3',
+        mataRefraksi: document.getElementById('mataRefraksi')?.value || 'Tidak',
+        mataButaWarna: document.getElementById('mataButaWarna')?.value || 'Tidak',
+        mataInfeksi: document.getElementById('mataInfeksi')?.value || 'Tidak',
+        telingaSerumen: document.getElementById('telingaSerumen')?.value || 'Tidak',
+        telingaGangguan: document.getElementById('telingaGangguan')?.value || 'Tidak',
+        gangguanKespro: document.getElementById('gangguanKespro')?.value || 'Tidak',
+        sarapan: document.getElementById('sarapan')?.value || 'Ya',
+        jajan: document.getElementById('jajan')?.value || 'Ya',
+        merokok: document.getElementById('merokok')?.value || 'Tidak',
+        alkohol: document.getElementById('alkohol')?.value || 'Tidak',
+        napza: document.getElementById('napza')?.value || 'Tidak',
+        sdq: sdqList.join(', '),
+        kebugaran: document.getElementById('kebugaran')?.value || 'Baik',
+        dirujuk: document.getElementById('dirujuk')?.value || 'Tidak',
+        imunisasi: document.getElementById('imunisasi')?.value || 'Tidak',
+        pemberianTTD: document.getElementById('pemberianTTD')?.value || 'Tidak',
+        obatCacing: document.getElementById('obatCacing')?.value || 'Tidak',
+        createdAt: new Date().toISOString()
+      };
+
+      if (db) {
+        db.collection("skrining_data").add(newItem)
+          .then(() => {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Skrining';
+            showToast("Berhasil tersimpan ke Cloud Database!", true);
+            clearFormDraft();
+            switchTab('dashboard-tab');
+          })
+          .catch((err) => {
+            console.error("Gagal Firestore:", err);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Skrining';
+            showToast("Gagal Simpan: " + err.message, false);
+          });
+      } else {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Skrining';
+        showToast("Koneksi Firebase belum siap.", false);
+      }
+    }
+
+    // =========================================================================
+    // 7. FORM DRAFT & UTILITIES
+    // =========================================================================
+    function attachAutoSaveListeners() {
+      document.querySelectorAll('#healthForm input, #healthForm select').forEach(el => {
+        el.addEventListener('input', saveFormDraft);
+        el.addEventListener('change', saveFormDraft);
+      });
+    }
+
+    function saveFormDraft() {
+      const sdqList = [];
+      ['E', 'C', 'H', 'P', 'Pr'].forEach(code => {
+        if (document.getElementById(`sdq_${code}`).checked) sdqList.push(code);
+      });
+
+      const draftData = {
+        puskesmas: document.getElementById('puskesmas').value,
+        kabkota: document.getElementById('kabkota').value,
+        tahunAjaran: document.getElementById('tahunAjaran').value,
+        sekolah: document.getElementById('sekolah').value,
+        kelas: document.getElementById('kelas').value,
+        jenisKelamin: document.getElementById('jenisKelamin').value,
+        namaSiswa: document.getElementById('namaSiswa').value,
+        bb: document.getElementById('bb').value,
+        tb: document.getElementById('tb').value,
+        imt: document.getElementById('imtResult').value,
+        statusGizi: document.getElementById('statusGizi').value,
+        risikoAnemia: document.getElementById('risikoAnemia').value,
+        anemia: document.getElementById('anemia').value,
+        tekananDarah: document.getElementById('tekananDarah').value,
+        karies: document.getElementById('karies').value,
+        mataRefraksi: document.getElementById('mataRefraksi').value,
+        mataButaWarna: document.getElementById('mataButaWarna').value,
+        mataInfeksi: document.getElementById('mataInfeksi').value,
+        telingaSerumen: document.getElementById('telingaSerumen').value,
+        telingaGangguan: document.getElementById('telingaGangguan').value,
+        gangguanKespro: document.getElementById('gangguanKespro').value,
+        sarapan: document.getElementById('sarapan').value,
+        jajan: document.getElementById('jajan').value,
+        merokok: document.getElementById('merokok').value,
+        alkohol: document.getElementById('alkohol').value,
+        napza: document.getElementById('napza').value,
+        sdq: sdqList.join(', '),
+        kebugaran: document.getElementById('kebugaran').value,
+        dirujuk: document.getElementById('dirujuk').value,
+        imunisasi: document.getElementById('imunisasi').value,
+        pemberianTTD: document.getElementById('pemberianTTD').value,
+        obatCacing: document.getElementById('obatCacing').value
+      };
+
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draftData));
+      document.getElementById('draftStatus').classList.remove('hidden');
+    }
+
+    function restoreFormDraft() {
+      const savedDraft = localStorage.getItem(DRAFT_KEY);
+      if (!savedDraft) return;
+
+      try {
+        const draft = JSON.parse(savedDraft);
+        if (draft.sekolah) document.getElementById('sekolah').value = draft.sekolah;
+        if (draft.kelas) document.getElementById('kelas').value = draft.kelas;
+        if (draft.jenisKelamin) document.getElementById('jenisKelamin').value = draft.jenisKelamin;
+        if (draft.namaSiswa) document.getElementById('namaSiswa').value = draft.namaSiswa;
+        if (draft.bb) document.getElementById('bb').value = draft.bb;
+        if (draft.tb) document.getElementById('tb').value = draft.tb;
+        if (draft.imt) document.getElementById('imtResult').value = draft.imt;
+        if (draft.statusGizi) document.getElementById('statusGizi').value = draft.statusGizi;
+        if (draft.risikoAnemia) document.getElementById('risikoAnemia').value = draft.risikoAnemia;
+        if (draft.anemia) document.getElementById('anemia').value = draft.anemia;
+        if (draft.tekananDarah) document.getElementById('tekananDarah').value = draft.tekananDarah;
+        if (draft.karies) document.getElementById('karies').value = draft.karies;
+        if (draft.mataRefraksi) document.getElementById('mataRefraksi').value = draft.mataRefraksi;
+        if (draft.mataButaWarna) document.getElementById('mataButaWarna').value = draft.mataButaWarna;
+        if (draft.mataInfeksi) document.getElementById('mataInfeksi').value = draft.mataInfeksi;
+        if (draft.telingaSerumen) document.getElementById('telingaSerumen').value = draft.telingaSerumen;
+        if (draft.telingaGangguan) document.getElementById('telingaGangguan').value = draft.telingaGangguan;
+        if (draft.gangguanKespro) document.getElementById('gangguanKespro').value = draft.gangguanKespro;
+        if (draft.sarapan) document.getElementById('sarapan').value = draft.sarapan;
+        if (draft.jajan) document.getElementById('jajan').value = draft.jajan;
+        if (draft.merokok) document.getElementById('merokok').value = draft.merokok;
+        if (draft.alkohol) document.getElementById('alkohol').value = draft.alkohol;
+        if (draft.napza) document.getElementById('napza').value = draft.napza;
+        
+        ['E', 'C', 'H', 'P', 'Pr'].forEach(code => {
+          if (draft.sdq && draft.sdq.indexOf(code) !== -1) {
+            document.getElementById(`sdq_${code}`).checked = true;
+          }
+        });
+
+        if (draft.kebugaran) document.getElementById('kebugaran').value = draft.kebugaran;
+        if (draft.dirujuk) document.getElementById('dirujuk').value = draft.dirujuk;
+        if (draft.imunisasi) document.getElementById('imunisasi').value = draft.imunisasi;
+        if (draft.pemberianTTD) document.getElementById('pemberianTTD').value = draft.pemberianTTD;
+        if (draft.obatCacing) document.getElementById('obatCacing').value = draft.obatCacing;
+
+        calculateIMT();
+        document.getElementById('draftStatus').classList.remove('hidden');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function clearFormDraft() {
+      localStorage.removeItem(DRAFT_KEY);
+      document.getElementById('healthForm').reset();
+      document.getElementById('puskesmas').value = settings.puskesmas;
+      document.getElementById('kabkota').value = settings.kabkota;
+      document.getElementById('tahunAjaran').value = settings.tahunAjaran;
+      document.getElementById('imtResult').value = '-';
+      document.getElementById('draftStatus').classList.add('hidden');
+      showToast('Formulir berhasil direset');
+    }
+
+    function calculateIMT() {
+      const bb = parseFloat(document.getElementById('bb').value);
+      const tbCm = parseFloat(document.getElementById('tb').value);
+      const imtInput = document.getElementById('imtResult');
+      const statusGiziSelect = document.getElementById('statusGizi');
+
+      if (bb > 0 && tbCm > 0) {
+        const tbM = tbCm / 100;
+        const imt = bb / (tbM * tbM);
+        const imtVal = imt.toFixed(1);
+        imtInput.value = imtVal;
+
+        if (imt < 17.0) statusGiziSelect.value = 'SK';
+        else if (imt <= 18.4) statusGiziSelect.value = 'Kurus';
+        else if (imt <= 25.0) statusGiziSelect.value = 'Normal';
+        else if (imt <= 27.0) statusGiziSelect.value = 'Gemuk';
+        else statusGiziSelect.value = 'Obesitas';
+      } else {
+        imtInput.value = '-';
+      }
+    }
+
+    function saveSettings() {
+      settings.puskesmas = document.getElementById('settingPuskesmas').value;
+      settings.kabkota = document.getElementById('settingKabKota').value;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+
+      document.getElementById('puskesmas').value = settings.puskesmas;
+      document.getElementById('kabkota').value = settings.kabkota;
+      document.getElementById('headerPuskesmas').textContent = `${settings.puskesmas} - ${settings.kabkota}`;
+      document.getElementById('printSubTitle').textContent = `${settings.puskesmas} - ${settings.kabkota}`;
+
+      showToast('Pengaturan default disimpan');
+    }
+
+    function downloadPDF() {
+      showToast('Memproses PDF...');
+      const element = document.getElementById('pdfExportArea');
+      const opt = {
+        margin:       [0.3, 0.3, 0.3, 0.3],
+        filename:     `Rekap_Skrining_Kesehatan_${new Date().toISOString().slice(0,10)}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true, logging: false },
+        jsPDF:        { unit: 'in', format: 'a4', orientation: 'landscape' }
+      };
+      html2pdf().set(opt).from(element).save().then(() => showToast('PDF Berhasil Diunduh!'));
+    }
+
+    function downloadExcelXLSX() {
+      showToast('Membuat file Excel...');
+      const table = document.getElementById('matrixTable');
+      const wb = XLSX.utils.table_to_book(table, { sheet: "Rekap Skrining" });
+      XLSX.writeFile(wb, `Rekap_Skrining_Kesehatan_${new Date().toISOString().slice(0,10)}.xlsx`);
+      showToast('Excel (.xlsx) Berhasil Diunduh!');
+    }
+  </script>
+</body>
+</html>
