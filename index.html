@@ -66,7 +66,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl font-bold">SipKemas</h1>
             <span class="bg-teal-900/80 text-teal-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-teal-500/40">
-              v2.1.0 (CRUD Ready)
+              v2.1.0 (Per-School DB)
             </span>
           </div>
           <p class="text-xs text-teal-100">Laporan & Analytics Kegiatan Skrining Kesehatan Sekolah</p>
@@ -78,7 +78,7 @@
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
-          <span class="text-teal-100 font-medium" id="cloudStatusText">Firebase Realtime Connected</span>
+          <span class="text-teal-100 font-medium" id="cloudStatusText">Firebase Subcollections Active</span>
         </div>
         <div class="text-xs bg-teal-900/40 px-3.5 py-2 rounded-xl border border-teal-600/30">
           <span id="headerPuskesmas">Puskesmas Sampanahan</span>
@@ -131,6 +131,7 @@
 
       <form id="healthForm" onsubmit="saveData(event)" class="space-y-6">
         <input type="hidden" id="editDocId" value="">
+        <input type="hidden" id="editOriginalSchool" value="">
 
         <div class="bg-teal-50 border border-teal-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
@@ -542,9 +543,9 @@
         <div class="bg-slate-50 p-4 rounded-xl border flex items-center justify-between">
           <div>
             <span class="font-bold text-sm">SipKemas Web App <span class="bg-teal-100 text-teal-800 text-[10px] px-2 py-0.5 rounded-full font-bold">v2.1.0</span></span>
-            <p class="text-xs text-slate-500">Full CRUD: Create, Read, Update, Delete with Firestore Realtime Sync.</p>
+            <p class="text-xs text-slate-500">Per-School Subcollections in Firestore (`sekolah/{namaSekolah}/skrining_data`).</p>
           </div>
-          <i class="fa-solid fa-database text-teal-600 text-2xl"></i>
+          <i class="fa-solid fa-folder-tree text-teal-600 text-2xl"></i>
         </div>
       </div>
     </section>
@@ -573,6 +574,7 @@
 
     let db = null;
     let rawRecords = [];
+    let activeUnsubscribe = null;
 
     try {
       if (typeof firebase !== 'undefined') {
@@ -610,7 +612,7 @@
       
       restoreFormDraft();
       attachAutoSaveListeners();
-      initFirebaseListener();
+      handleSchoolChange();
     });
 
     function showToast(message, isSuccess = true) {
@@ -634,50 +636,66 @@
     }
 
     // =========================================================================
-    // 3. FIRESTORE REALTIME LISTENER
+    // 3. FIRESTORE REALTIME LISTENER (SUBCOLLECTIONS PER SEKOLAH)
     // =========================================================================
-    function initFirebaseListener() {
+    function handleSchoolChange() {
       if (!db) {
         document.getElementById('cloudStatusText').textContent = "Database Offline";
         return;
       }
 
-      db.collection("skrining_data").orderBy("createdAt", "desc")
-        .onSnapshot((snapshot) => {
-          rawRecords = [];
-          snapshot.forEach(doc => {
-            rawRecords.push({ docId: doc.id, ...doc.data() });
-          });
-
-          document.getElementById('cloudStatusText').textContent = `Live Sync (${rawRecords.length} Data)`;
-          handleSchoolChange();
-        }, (error) => {
-          console.error("Firestore Listener Error:", error);
-          document.getElementById('cloudStatusText').textContent = "Sync Error / Terkunci";
-        });
-    }
-
-    function handleSchoolChange() {
       const selectedSchool = document.getElementById('filterSekolah').value;
 
-      if (!selectedSchool) {
-        currentViewObj = {
-          isAgregat: true,
-          data: computeAgregatStats(rawRecords)
-        };
-        const filterKelas = document.getElementById('filterKelas');
-        filterKelas.innerHTML = '<option value="">-- Semua Kelas --</option>';
-        filterKelas.disabled = true;
-      } else {
-        const filteredList = rawRecords.filter(item => item.sekolah === selectedSchool);
-        currentViewObj = {
-          isAgregat: false,
-          data: filteredList
-        };
-        populateKelasDropdown(filteredList);
+      // Hentikan listener lama jika ada
+      if (activeUnsubscribe) {
+        activeUnsubscribe();
       }
 
-      filterTableList();
+      if (!selectedSchool) {
+        // MODE SEMUA SEKOLAH (Mengambil dari semua subcollection via collectionGroup)
+        document.getElementById('cloudStatusText').textContent = "Memuat Rekap Semua Sekolah...";
+        activeUnsubscribe = db.collectionGroup("skrining_data").orderBy("createdAt", "desc")
+          .onSnapshot((snapshot) => {
+            rawRecords = [];
+            snapshot.forEach(doc => {
+              rawRecords.push({ docId: doc.id, ...doc.data() });
+            });
+
+            document.getElementById('cloudStatusText').textContent = `Total Live: ${rawRecords.length} Data`;
+            currentViewObj = {
+              isAgregat: true,
+              data: computeAgregatStats(rawRecords)
+            };
+            const filterKelas = document.getElementById('filterKelas');
+            filterKelas.innerHTML = '<option value="">-- Semua Kelas --</option>';
+            filterKelas.disabled = true;
+            filterTableList();
+          }, (error) => {
+            console.error("Firestore Group Error:", error);
+            document.getElementById('cloudStatusText').textContent = "Sync Error / Terkunci";
+          });
+      } else {
+        // MODE SPESIFIK SEKOLAH: sekolah/{namaSekolah}/skrining_data
+        document.getElementById('cloudStatusText').textContent = `Memuat ${selectedSchool}...`;
+        activeUnsubscribe = db.collection("sekolah").doc(selectedSchool).collection("skrining_data").orderBy("createdAt", "desc")
+          .onSnapshot((snapshot) => {
+            rawRecords = [];
+            snapshot.forEach(doc => {
+              rawRecords.push({ docId: doc.id, ...doc.data() });
+            });
+
+            document.getElementById('cloudStatusText').textContent = `${selectedSchool}: ${rawRecords.length} Data`;
+            currentViewObj = {
+              isAgregat: false,
+              data: rawRecords
+            };
+            populateKelasDropdown(rawRecords);
+            filterTableList();
+          }, (error) => {
+            console.error("Firestore School Error:", error);
+            document.getElementById('cloudStatusText').textContent = "Sync Error / Terkunci";
+          });
+      }
     }
 
     function populateKelasDropdown(dataList) {
@@ -841,7 +859,7 @@
     }
 
     // =========================================================================
-    // 5. RENDER TABEL MATRIX (DENGAN KOLOM AKSI EDIT & HAPUS)
+    // 5. RENDER TABEL MATRIX
     // =========================================================================
     function renderDynamicTable(resObj) {
       const thead = document.getElementById('tableHeader');
@@ -948,7 +966,7 @@
             <td class="p-1 border border-slate-200 font-bold bg-emerald-100 text-emerald-900">${item.totalKespro || 0}</td>
             <td class="p-1 border border-slate-200">${item.sdqE || 0}</td>
             <td class="p-1 border border-slate-200">${item.sdqC || 0}</td>
-            <td class="p-1 border border-slate-200">${item.sdQH || 0}</td>
+            <td class="p-1 border border-slate-200">${item.sdqH || 0}</td>
             <td class="p-1 border border-slate-200">${item.sdqP || 0}</td>
             <td class="p-1 border border-slate-200">${item.sdqPr || 0}</td>
             <td class="p-1 border border-slate-200">${item.kebugaranBaik || 0}</td>
@@ -1030,10 +1048,10 @@
             <td class="p-2 border border-slate-200 font-bold text-left text-slate-800 bg-white sticky left-10 z-10 min-w-[180px] sticky-col-shadow">${item.namaSiswa || '-'}</td>
             <td class="p-1.5 border border-slate-200 action-col no-print bg-white">
               <div class="flex items-center justify-center gap-1.5">
-                <button onclick="editStudentData('${item.docId}')" class="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-lg text-xs font-semibold" title="Edit Data">
+                <button onclick="editStudentData('${item.docId}', '${item.sekolah}')" class="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-lg text-xs font-semibold" title="Edit Data">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button onclick="deleteStudentData('${item.docId}', '${item.namaSiswa}')" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-lg text-xs font-semibold" title="Hapus Data">
+                <button onclick="deleteStudentData('${item.docId}', '${item.sekolah}', '${item.namaSiswa}')" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-lg text-xs font-semibold" title="Hapus Data">
                   <i class="fa-solid fa-trash-can"></i>
                 </button>
               </div>
@@ -1100,13 +1118,14 @@
     }
 
     // =========================================================================
-    // 6. SIMPAN & UPDATE DATA
+    // 6. SIMPAN & UPDATE DATA KE SUBCOLLECTION SEKOLAH
     // =========================================================================
     function saveData(e) {
       e.preventDefault();
 
       const btn = document.getElementById('btnSubmit');
       const editDocId = document.getElementById('editDocId').value;
+      const originalSchool = document.getElementById('editOriginalSchool').value;
       const isEditing = Boolean(editDocId);
 
       btn.disabled = true;
@@ -1118,11 +1137,13 @@
         if (el && el.checked) sdqList.push(code);
       });
 
+      const selectedSchool = document.getElementById('sekolah')?.value || '';
+
       const payloadItem = {
         puskesmas: document.getElementById('puskesmas')?.value || '',
         kabkota: document.getElementById('kabkota')?.value || '',
         tahunAjaran: document.getElementById('tahunAjaran')?.value || '',
-        sekolah: document.getElementById('sekolah')?.value || '',
+        sekolah: selectedSchool,
         kelas: document.getElementById('kelas')?.value || '',
         jenisKelamin: document.getElementById('jenisKelamin')?.value || 'L',
         namaSiswa: document.getElementById('namaSiswa')?.value || '',
@@ -1162,28 +1183,49 @@
       }
 
       if (isEditing) {
-        // MODE UPDATE
-        db.collection("skrining_data").doc(editDocId).update(payloadItem)
-          .then(() => {
-            btn.disabled = false;
-            cancelEditMode();
-            showToast("Data siswa berhasil diperbarui!", true);
-            switchTab('rekap-tab');
-          })
-          .catch((err) => {
-            console.error("Gagal update:", err);
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Update Data Skrining';
-            showToast("Gagal update: " + err.message, false);
-          });
+        // JIKA NAMA SEKOLAH DIUBAH SAAT EDIT, PINDAHKAN DOKUMEN KE LACI SEKOLAH BARU
+        if (originalSchool !== selectedSchool) {
+          payloadItem.createdAt = new Date().toISOString();
+          db.collection("sekolah").doc(selectedSchool).collection("skrining_data").add(payloadItem)
+            .then(() => {
+              // Hapus dokumen lama di laci sekolah sebelumnya
+              return db.collection("sekolah").doc(originalSchool).collection("skrining_data").doc(editDocId).delete();
+            })
+            .then(() => {
+              btn.disabled = false;
+              cancelEditMode();
+              showToast("Data siswa berhasil dipindahkan dan diperbarui!", true);
+              switchTab('rekap-tab');
+            })
+            .catch(err => {
+              console.error(err);
+              btn.disabled = false;
+              showToast("Gagal memindahkan data: " + err.message, false);
+            });
+        } else {
+          // UPDATE BIASA DALAM SUBCOLLECTION YANG SAMA
+          db.collection("sekolah").doc(selectedSchool).collection("skrining_data").doc(editDocId).update(payloadItem)
+            .then(() => {
+              btn.disabled = false;
+              cancelEditMode();
+              showToast("Data siswa berhasil diperbarui!", true);
+              switchTab('rekap-tab');
+            })
+            .catch((err) => {
+              console.error("Gagal update:", err);
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Update Data Skrining';
+              showToast("Gagal update: " + err.message, false);
+            });
+        }
       } else {
-        // MODE TAMBAH BARU
+        // SIMPAN KE SUBCOLLECTION: sekolah/{namaSekolah}/skrining_data
         payloadItem.createdAt = new Date().toISOString();
-        db.collection("skrining_data").add(payloadItem)
+        db.collection("sekolah").doc(selectedSchool).collection("skrining_data").add(payloadItem)
           .then(() => {
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Skrining';
-            showToast("Berhasil tersimpan ke Cloud Database!", true);
+            showToast(`Berhasil tersimpan di data ${selectedSchool}!`, true);
             clearFormDraft();
             switchTab('dashboard-tab');
           })
@@ -1197,19 +1239,19 @@
     }
 
     // =========================================================================
-    // 7. FITUR EDIT & HAPUS
+    // 7. EDIT & HAPUS PADA SUBCOLLECTION
     // =========================================================================
-    function editStudentData(docId) {
+    function editStudentData(docId, schoolName) {
       const student = rawRecords.find(item => item.docId === docId);
       if (!student) return;
 
       document.getElementById('editDocId').value = docId;
+      document.getElementById('editOriginalSchool').value = schoolName;
       document.getElementById('editingStudentName').textContent = student.namaSiswa;
       document.getElementById('editModeBanner').classList.remove('hidden');
       document.getElementById('btnSubmitText').textContent = "Update Data Skrining";
       document.getElementById('btnSubmit').className = "px-7 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow flex items-center gap-2";
 
-      // Isi nilai form dari data yang dipilih
       document.getElementById('puskesmas').value = student.puskesmas || settings.puskesmas;
       document.getElementById('kabkota').value = student.kabkota || settings.kabkota;
       document.getElementById('tahunAjaran').value = student.tahunAjaran || settings.tahunAjaran;
@@ -1257,14 +1299,15 @@
 
     function cancelEditMode() {
       document.getElementById('editDocId').value = '';
+      document.getElementById('editOriginalSchool').value = '';
       document.getElementById('editModeBanner').classList.add('hidden');
       document.getElementById('btnSubmitText').textContent = "Simpan Data Skrining";
       document.getElementById('btnSubmit').className = "px-7 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow flex items-center gap-2";
       clearFormDraft();
     }
 
-    function deleteStudentData(docId, studentName) {
-      if (!confirm(`Apakah Anda yakin ingin menghapus data skrining siswa "${studentName}"?`)) {
+    function deleteStudentData(docId, schoolName, studentName) {
+      if (!confirm(`Apakah Anda yakin ingin menghapus data skrining siswa "${studentName}" dari ${schoolName}?`)) {
         return;
       }
 
@@ -1273,7 +1316,8 @@
         return;
       }
 
-      db.collection("skrining_data").doc(docId).delete()
+      // Hapus dokumen dari subcollection sekolah yang bersangkutan
+      db.collection("sekolah").doc(schoolName).collection("skrining_data").doc(docId).delete()
         .then(() => {
           showToast(`Data siswa "${studentName}" berhasil dihapus.`, true);
         })
@@ -1294,7 +1338,7 @@
     }
 
     function saveFormDraft() {
-      if (document.getElementById('editDocId').value) return; // Jangan timpa draft jika sedang edit
+      if (document.getElementById('editDocId').value) return;
 
       const sdqList = [];
       ['E', 'C', 'H', 'P', 'Pr'].forEach(code => {
@@ -1393,6 +1437,7 @@
       localStorage.removeItem(DRAFT_KEY);
       document.getElementById('healthForm').reset();
       document.getElementById('editDocId').value = '';
+      document.getElementById('editOriginalSchool').value = '';
       document.getElementById('editModeBanner').classList.add('hidden');
       document.getElementById('btnSubmitText').textContent = "Simpan Data Skrining";
       document.getElementById('btnSubmit').className = "px-7 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow flex items-center gap-2";
