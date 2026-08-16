@@ -38,7 +38,7 @@
     }
 
     @media print {
-      .no-print, header, nav, #toastNotification, .action-bar, footer, .action-col { display: none !important; }
+      .no-print, header, nav, #toastNotification, .action-bar, footer, .action-col, #securityModal, #deleteConfirmModal { display: none !important; }
       body { background-color: white !important; font-size: 9px !important; }
       table.print-table { width: 100% !important; border-collapse: collapse !important; }
       table.print-table th, table.print-table td { border: 1px solid #000 !important; padding: 3px 2px !important; text-align: center !important; position: static !important; }
@@ -49,9 +49,56 @@
 
   <!-- Toast Notification -->
   <div id="toastNotification" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden">
-    <div class="bg-slate-900/90 text-white px-5 py-2.5 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs">
+    <div class="bg-slate-900/90 text-white px-5 py-2.5 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs backdrop-blur-md">
       <i id="toastIcon" class="fa-solid fa-check text-teal-400"></i>
       <span id="toastMessage">Notifikasi</span>
+    </div>
+  </div>
+
+  <!-- MODAL 1: VERIFIKASI SANDI / PIN KEAMANAN -->
+  <div id="securityModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-slate-100 animate-fade-in relative">
+      <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-4 text-xl mx-auto">
+        <i class="fa-solid fa-shield-halved"></i>
+      </div>
+      <h3 class="text-base font-bold text-center text-slate-800" id="securityModalTitle">Verifikasi Keamanan</h3>
+      <p class="text-xs text-center text-slate-500 mt-1 mb-4" id="securityModalDesc">Masukkan PIN Keamanan untuk melanjutkan aksi ini.</p>
+      
+      <div class="space-y-4">
+        <div>
+          <input type="password" id="inputPinAuth" maxlength="10" placeholder="Masukkan PIN..." class="w-full text-center tracking-widest text-lg font-bold bg-slate-50 border border-slate-300 rounded-2xl px-4 py-2.5 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+          <p id="pinErrorMsg" class="text-rose-500 text-[11px] text-center font-semibold mt-1.5 hidden">PIN yang Anda masukkan salah!</p>
+        </div>
+        <div class="flex gap-2.5">
+          <button type="button" onclick="closeSecurityModal()" class="w-1/2 py-2.5 border border-slate-300 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">
+            Batal
+          </button>
+          <button type="button" onclick="validatePinAuth()" class="w-1/2 py-2.5 bg-amber-600 hover:bg-amber-700 rounded-xl text-xs font-bold text-white shadow-md">
+            Konfirmasi
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: KONFIRMASI HAPUS MODERN -->
+  <div id="deleteConfirmModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-slate-100 animate-fade-in text-center">
+      <div class="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mb-4 text-2xl mx-auto animate-pulse">
+        <i class="fa-solid fa-trash-can"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-800">Hapus Data Skrining?</h3>
+      <p class="text-xs text-slate-500 mt-1 mb-5">
+        Anda akan menghapus data siswa <br><strong id="delStudentName" class="text-slate-800 text-sm">Nama Siswa</strong> dari <span id="delSchoolName" class="font-semibold text-teal-700">Sekolah</span>. Data yang dihapus tidak dapat dipulihkan.
+      </p>
+      <div class="flex gap-2.5">
+        <button type="button" onclick="closeDeleteModal()" class="w-1/2 py-2.5 border border-slate-300 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">
+          Batal
+        </button>
+        <button type="button" id="btnConfirmDelete" onclick="executeDeleteRecord()" class="w-1/2 py-2.5 bg-rose-600 hover:bg-rose-700 rounded-xl text-xs font-bold text-white shadow-lg flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-trash-can text-[11px]"></i> Hapus
+        </button>
+      </div>
     </div>
   </div>
 
@@ -66,7 +113,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl font-bold">SipKemas</h1>
             <span class="bg-teal-900/80 text-teal-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-teal-500/40">
-              v2.1.0 (Per-School DB)
+              v2.1.0 (PIN Protected)
             </span>
           </div>
           <p class="text-xs text-teal-100">Laporan & Analytics Kegiatan Skrining Kesehatan Sekolah</p>
@@ -78,7 +125,7 @@
             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
-          <span class="text-teal-100 font-medium" id="cloudStatusText">Firebase Subcollections Active</span>
+          <span class="text-teal-100 font-medium" id="cloudStatusText">Firebase Connected</span>
         </div>
         <div class="text-xs bg-teal-900/40 px-3.5 py-2 rounded-xl border border-teal-600/30">
           <span id="headerPuskesmas">Puskesmas Sampanahan</span>
@@ -519,8 +566,8 @@
     <section id="settings-tab" class="tab-content hidden animate-fade-in no-print">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
         <div>
-          <h2 class="text-lg font-bold text-slate-800">Pengaturan Informasi Default</h2>
-          <p class="text-xs text-slate-500">Sesuaikan nama Puskesmas dan Kabupaten/Kota default.</p>
+          <h2 class="text-lg font-bold text-slate-800">Pengaturan Informasi & Keamanan</h2>
+          <p class="text-xs text-slate-500">Sesuaikan data default serta PIN otorisasi Edit dan Hapus.</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -534,6 +581,20 @@
           </div>
         </div>
 
+        <!-- Setting PIN Keamanan -->
+        <div class="bg-amber-50/60 border border-amber-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center gap-2 text-amber-900 font-bold text-xs uppercase">
+            <i class="fa-solid fa-key text-amber-600"></i> Sandi / PIN Otorisasi Aksi (Edit & Hapus)
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">PIN Keamanan Saat Ini</label>
+              <input type="password" id="settingPin" maxlength="10" placeholder="Default: 1234" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white font-bold tracking-wider">
+              <p class="text-[11px] text-slate-400 mt-1">Gunakan PIN ini untuk verifikasi saat edit & hapus.</p>
+            </div>
+          </div>
+        </div>
+
         <button onclick="saveSettings()" class="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold">
           Simpan Pengaturan Default
         </button>
@@ -543,9 +604,9 @@
         <div class="bg-slate-50 p-4 rounded-xl border flex items-center justify-between">
           <div>
             <span class="font-bold text-sm">SipKemas Web App <span class="bg-teal-100 text-teal-800 text-[10px] px-2 py-0.5 rounded-full font-bold">v2.1.0</span></span>
-            <p class="text-xs text-slate-500">Per-School Subcollections in Firestore (`sekolah/{namaSekolah}/skrining_data`).</p>
+            <p class="text-xs text-slate-500">PIN Authorization Security, Modern Popups, and Subcollections Firestore Engine.</p>
           </div>
-          <i class="fa-solid fa-folder-tree text-teal-600 text-2xl"></i>
+          <i class="fa-solid fa-lock text-amber-500 text-2xl"></i>
         </div>
       </div>
     </section>
@@ -586,7 +647,7 @@
     }
 
     // =========================================================================
-    // 2. APP STATE
+    // 2. APP STATE & KEAMANAN PIN
     // =========================================================================
     const SETTINGS_KEY = 'skrining_settings';
     const DRAFT_KEY = 'skrining_form_draft';
@@ -595,11 +656,16 @@
     let giziChartInstance = null;
     let indikatorChartInstance = null;
 
+    // Setting & PIN default: 1234
     let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {
       puskesmas: 'Puskesmas Sampanahan',
       kabkota: 'Kab. Kotabaru',
-      tahunAjaran: '2025/2026'
+      tahunAjaran: '2025/2026',
+      pin: '1234'
     };
+
+    // State temporary aksi keamanan
+    let pendingAction = null; // { type: 'edit' | 'delete', docId, schoolName, studentName }
 
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('puskesmas').value = settings.puskesmas;
@@ -607,6 +673,7 @@
       document.getElementById('tahunAjaran').value = settings.tahunAjaran;
       document.getElementById('settingPuskesmas').value = settings.puskesmas;
       document.getElementById('settingKabKota').value = settings.kabkota;
+      document.getElementById('settingPin').value = settings.pin || '1234';
       document.getElementById('headerPuskesmas').textContent = `${settings.puskesmas} - ${settings.kabkota}`;
       document.getElementById('printSubTitle').textContent = `${settings.puskesmas} - ${settings.kabkota}`;
       
@@ -636,7 +703,94 @@
     }
 
     // =========================================================================
-    // 3. FIRESTORE REALTIME LISTENER (SUBCOLLECTIONS PER SEKOLAH)
+    // 3. SISTEM VERIFIKASI KEAMANAN & POPUP MODERN
+    // =========================================================================
+    function promptSecurityCheck(actionType, docId, schoolName, studentName = '') {
+      pendingAction = { type: actionType, docId, schoolName, studentName };
+      document.getElementById('inputPinAuth').value = '';
+      document.getElementById('pinErrorMsg').classList.add('hidden');
+      
+      const titleEl = document.getElementById('securityModalTitle');
+      const descEl = document.getElementById('securityModalDesc');
+
+      if (actionType === 'edit') {
+        titleEl.textContent = "Otorisasi Edit Data";
+        descEl.textContent = `Masukkan PIN untuk mengedit data siswa "${studentName}".`;
+      } else if (actionType === 'delete') {
+        titleEl.textContent = "Otorisasi Hapus Data";
+        descEl.textContent = `Masukkan PIN untuk menghapus data siswa "${studentName}".`;
+      }
+
+      document.getElementById('securityModal').classList.remove('hidden');
+      document.getElementById('inputPinAuth').focus();
+    }
+
+    function closeSecurityModal() {
+      document.getElementById('securityModal').classList.add('hidden');
+      pendingAction = null;
+    }
+
+    function validatePinAuth() {
+      const inputPin = document.getElementById('inputPinAuth').value;
+      const currentPin = settings.pin || '1234';
+
+      if (inputPin !== currentPin) {
+        document.getElementById('pinErrorMsg').classList.remove('hidden');
+        document.getElementById('inputPinAuth').select();
+        return;
+      }
+
+      // PIN Cocok
+      const action = { ...pendingAction };
+      closeSecurityModal();
+
+      if (action.type === 'edit') {
+        proceedEditStudent(action.docId, action.schoolName);
+      } else if (action.type === 'delete') {
+        openDeleteConfirmModal(action.docId, action.schoolName, action.studentName);
+      }
+    }
+
+    // Popup Konfirmasi Hapus Modern
+    let pendingDeleteTarget = null;
+
+    function openDeleteConfirmModal(docId, schoolName, studentName) {
+      pendingDeleteTarget = { docId, schoolName, studentName };
+      document.getElementById('delStudentName').textContent = studentName;
+      document.getElementById('delSchoolName').textContent = schoolName;
+      document.getElementById('deleteConfirmModal').classList.remove('hidden');
+    }
+
+    function closeDeleteModal() {
+      document.getElementById('deleteConfirmModal').classList.add('hidden');
+      pendingDeleteTarget = null;
+    }
+
+    function executeDeleteRecord() {
+      if (!pendingDeleteTarget || !db) return;
+
+      const { docId, schoolName, studentName } = pendingDeleteTarget;
+      const btn = document.getElementById('btnConfirmDelete');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Menghapus...';
+
+      db.collection("sekolah").doc(schoolName).collection("skrining_data").doc(docId).delete()
+        .then(() => {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-trash-can text-[11px]"></i> Hapus';
+          closeDeleteModal();
+          showToast(`Data siswa "${studentName}" berhasil dihapus.`, true);
+        })
+        .catch((err) => {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-trash-can text-[11px]"></i> Hapus';
+          console.error("Gagal hapus:", err);
+          showToast("Gagal menghapus: " + err.message, false);
+        });
+    }
+
+    // =========================================================================
+    // 4. FIRESTORE REALTIME LISTENER
     // =========================================================================
     function handleSchoolChange() {
       if (!db) {
@@ -646,13 +800,11 @@
 
       const selectedSchool = document.getElementById('filterSekolah').value;
 
-      // Hentikan listener lama jika ada
       if (activeUnsubscribe) {
         activeUnsubscribe();
       }
 
       if (!selectedSchool) {
-        // MODE SEMUA SEKOLAH (Mengambil dari semua subcollection via collectionGroup)
         document.getElementById('cloudStatusText').textContent = "Memuat Rekap Semua Sekolah...";
         activeUnsubscribe = db.collectionGroup("skrining_data").orderBy("createdAt", "desc")
           .onSnapshot((snapshot) => {
@@ -675,7 +827,6 @@
             document.getElementById('cloudStatusText').textContent = "Sync Error / Terkunci";
           });
       } else {
-        // MODE SPESIFIK SEKOLAH: sekolah/{namaSekolah}/skrining_data
         document.getElementById('cloudStatusText').textContent = `Memuat ${selectedSchool}...`;
         activeUnsubscribe = db.collection("sekolah").doc(selectedSchool).collection("skrining_data").orderBy("createdAt", "desc")
           .onSnapshot((snapshot) => {
@@ -735,7 +886,7 @@
             risikoAnemia: 0, anemia: 0, tdRingan: 0, tdSedang: 0, tdBerat: 0,
             kariesKurang3: 0, kariesLebih3: 0, mataRefraksi: 0, mataButaWarna: 0, mataInfeksi: 0,
             telingaSerumen: 0, telingaGangguan: 0, sarapan: 0, jajan: 0, merokok: 0, alkohol: 0, napza: 0,
-            totalKespro: 0, sdqE: 0, sdqC: 0, sdQH: 0, sdqP: 0, sdqPr: 0,
+            totalKespro: 0, sdqE: 0, sdqC: 0, sdqH: 0, sdqP: 0, sdqPr: 0,
             kebugaranBaik: 0, kebugaranKurang: 0, dirujuk: 0, imunisasi: 0, pemberianTTD: 0, obatCacing: 0
           };
         }
@@ -765,7 +916,7 @@
         if (item.gangguanKespro === 'Ya') g.totalKespro++;
         if (item.sdq && item.sdq.includes('E')) g.sdqE++;
         if (item.sdq && item.sdq.includes('C')) g.sdqC++;
-        if (item.sdq && item.sdq.includes('H')) g.sdQH++;
+        if (item.sdq && item.sdq.includes('H')) g.sdqH++;
         if (item.sdq && item.sdq.includes('P')) g.sdqP++;
         if (item.sdq && item.sdq.includes('Pr')) g.sdqPr++;
         if (item.kebugaran === 'Baik') g.kebugaranBaik++; else g.kebugaranKurang++;
@@ -778,7 +929,7 @@
     }
 
     // =========================================================================
-    // 4. CHART & ANALYTICS
+    // 5. CHART & ANALYTICS
     // =========================================================================
     function renderDashboardCharts(resObj) {
       const dataList = resObj.data || [];
@@ -859,7 +1010,7 @@
     }
 
     // =========================================================================
-    // 5. RENDER TABEL MATRIX
+    // 6. RENDER TABEL MATRIX
     // =========================================================================
     function renderDynamicTable(resObj) {
       const thead = document.getElementById('tableHeader');
@@ -980,7 +1131,7 @@
       } else {
         const filterKelasVal = document.getElementById('filterKelas').value;
         title.textContent = `Detail Siswa Skrining - ${document.getElementById('filterSekolah').value}` + (filterKelasVal ? ` (Kelas ${filterKelasVal})` : '');
-        desc.textContent = "Gunakan tombol Aksi di kolom kanan untuk mengedit atau menghapus data siswa.";
+        desc.textContent = "Klik ikon pensil (edit) atau tong sampah (hapus) dengan otorisasi PIN.";
 
         thead.innerHTML = `
           <tr>
@@ -1048,10 +1199,10 @@
             <td class="p-2 border border-slate-200 font-bold text-left text-slate-800 bg-white sticky left-10 z-10 min-w-[180px] sticky-col-shadow">${item.namaSiswa || '-'}</td>
             <td class="p-1.5 border border-slate-200 action-col no-print bg-white">
               <div class="flex items-center justify-center gap-1.5">
-                <button onclick="editStudentData('${item.docId}', '${item.sekolah}')" class="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-lg text-xs font-semibold" title="Edit Data">
+                <button onclick="promptSecurityCheck('edit', '${item.docId}', '${item.sekolah}', '${item.namaSiswa}')" class="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-lg text-xs font-semibold" title="Edit Data">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button onclick="deleteStudentData('${item.docId}', '${item.sekolah}', '${item.namaSiswa}')" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-lg text-xs font-semibold" title="Hapus Data">
+                <button onclick="promptSecurityCheck('delete', '${item.docId}', '${item.sekolah}', '${item.namaSiswa}')" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-lg text-xs font-semibold" title="Hapus Data">
                   <i class="fa-solid fa-trash-can"></i>
                 </button>
               </div>
@@ -1118,7 +1269,7 @@
     }
 
     // =========================================================================
-    // 6. SIMPAN & UPDATE DATA KE SUBCOLLECTION SEKOLAH
+    // 7. SIMPAN & UPDATE DATA KE SUBCOLLECTION SEKOLAH
     // =========================================================================
     function saveData(e) {
       e.preventDefault();
@@ -1183,12 +1334,10 @@
       }
 
       if (isEditing) {
-        // JIKA NAMA SEKOLAH DIUBAH SAAT EDIT, PINDAHKAN DOKUMEN KE LACI SEKOLAH BARU
         if (originalSchool !== selectedSchool) {
           payloadItem.createdAt = new Date().toISOString();
           db.collection("sekolah").doc(selectedSchool).collection("skrining_data").add(payloadItem)
             .then(() => {
-              // Hapus dokumen lama di laci sekolah sebelumnya
               return db.collection("sekolah").doc(originalSchool).collection("skrining_data").doc(editDocId).delete();
             })
             .then(() => {
@@ -1203,7 +1352,6 @@
               showToast("Gagal memindahkan data: " + err.message, false);
             });
         } else {
-          // UPDATE BIASA DALAM SUBCOLLECTION YANG SAMA
           db.collection("sekolah").doc(selectedSchool).collection("skrining_data").doc(editDocId).update(payloadItem)
             .then(() => {
               btn.disabled = false;
@@ -1219,7 +1367,6 @@
             });
         }
       } else {
-        // SIMPAN KE SUBCOLLECTION: sekolah/{namaSekolah}/skrining_data
         payloadItem.createdAt = new Date().toISOString();
         db.collection("sekolah").doc(selectedSchool).collection("skrining_data").add(payloadItem)
           .then(() => {
@@ -1239,9 +1386,9 @@
     }
 
     // =========================================================================
-    // 7. EDIT & HAPUS PADA SUBCOLLECTION
+    // 8. EKSEKUSI EDIT SETELAH PIN TERVERIFIKASI
     // =========================================================================
-    function editStudentData(docId, schoolName) {
+    function proceedEditStudent(docId, schoolName) {
       const student = rawRecords.find(item => item.docId === docId);
       if (!student) return;
 
@@ -1306,29 +1453,8 @@
       clearFormDraft();
     }
 
-    function deleteStudentData(docId, schoolName, studentName) {
-      if (!confirm(`Apakah Anda yakin ingin menghapus data skrining siswa "${studentName}" dari ${schoolName}?`)) {
-        return;
-      }
-
-      if (!db) {
-        showToast("Database Firebase belum terhubung.", false);
-        return;
-      }
-
-      // Hapus dokumen dari subcollection sekolah yang bersangkutan
-      db.collection("sekolah").doc(schoolName).collection("skrining_data").doc(docId).delete()
-        .then(() => {
-          showToast(`Data siswa "${studentName}" berhasil dihapus.`, true);
-        })
-        .catch((err) => {
-          console.error("Gagal hapus:", err);
-          showToast("Gagal menghapus: " + err.message, false);
-        });
-    }
-
     // =========================================================================
-    // 8. FORM DRAFT & UTILITIES
+    // 9. FORM DRAFT & UTILITIES
     // =========================================================================
     function attachAutoSaveListeners() {
       document.querySelectorAll('#healthForm input, #healthForm select').forEach(el => {
@@ -1474,6 +1600,7 @@
     function saveSettings() {
       settings.puskesmas = document.getElementById('settingPuskesmas').value;
       settings.kabkota = document.getElementById('settingKabKota').value;
+      settings.pin = document.getElementById('settingPin').value || '1234';
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
       document.getElementById('puskesmas').value = settings.puskesmas;
@@ -1481,7 +1608,7 @@
       document.getElementById('headerPuskesmas').textContent = `${settings.puskesmas} - ${settings.kabkota}`;
       document.getElementById('printSubTitle').textContent = `${settings.puskesmas} - ${settings.kabkota}`;
 
-      showToast('Pengaturan default disimpan');
+      showToast('Pengaturan default & PIN berhasil disimpan');
     }
 
     function downloadPDF() {
