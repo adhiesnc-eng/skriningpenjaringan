@@ -38,7 +38,7 @@
     }
 
     @media print {
-      .no-print, header, nav, #toastNotification, .action-bar, footer { display: none !important; }
+      .no-print, header, nav, #toastNotification, .action-bar, footer, .action-col { display: none !important; }
       body { background-color: white !important; font-size: 9px !important; }
       table.print-table { width: 100% !important; border-collapse: collapse !important; }
       table.print-table th, table.print-table td { border: 1px solid #000 !important; padding: 3px 2px !important; text-align: center !important; position: static !important; }
@@ -66,7 +66,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl font-bold">SipKemas</h1>
             <span class="bg-teal-900/80 text-teal-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-teal-500/40">
-              v2.1.0 (Cloud Native)
+              v2.1.0 (CRUD Ready)
             </span>
           </div>
           <p class="text-xs text-teal-100">Laporan & Analytics Kegiatan Skrining Kesehatan Sekolah</p>
@@ -107,7 +107,7 @@
 
       <div id="draftStatus" class="hidden sm:flex items-center gap-2 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 animate-pulse">
         <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        <span>Draft Autosaved</span>
+        <span id="draftStatusText">Draft Autosaved</span>
       </div>
     </div>
   </div>
@@ -115,9 +115,22 @@
   <!-- Main Content -->
   <main class="max-w-7xl mx-auto px-4 py-6 flex-grow w-full">
 
-    <!-- TAB 1: FORM INPUT DATA -->
+    <!-- TAB 1: FORM INPUT & EDIT DATA -->
     <section id="form-tab" class="tab-content animate-fade-in no-print">
+      
+      <!-- Edit Mode Banner -->
+      <div id="editModeBanner" class="hidden mb-4 bg-amber-50 border border-amber-300 rounded-2xl p-4 flex justify-between items-center text-amber-800">
+        <div class="flex items-center gap-3 text-xs sm:text-sm font-semibold">
+          <i class="fa-solid fa-pen-to-square text-amber-600 text-lg"></i>
+          <span>Mode Edit: Sedang mengubah data <b id="editingStudentName">-</b></span>
+        </div>
+        <button type="button" onclick="cancelEditMode()" class="px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-amber-100">
+          <i class="fa-solid fa-xmark mr-1"></i> Batal Edit
+        </button>
+      </div>
+
       <form id="healthForm" onsubmit="saveData(event)" class="space-y-6">
+        <input type="hidden" id="editDocId" value="">
 
         <div class="bg-teal-50 border border-teal-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
@@ -376,7 +389,7 @@
             Reset Form
           </button>
           <button type="submit" id="btnSubmit" class="px-7 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow flex items-center gap-2">
-            <i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Skrining
+            <i class="fa-solid fa-cloud-arrow-up"></i> <span id="btnSubmitText">Simpan Data Skrining</span>
           </button>
         </div>
 
@@ -444,7 +457,7 @@
         <div class="action-bar flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-4">
           <div>
             <h2 id="rekapTitle" class="text-lg font-bold text-slate-800">Rekapitulasi Total Semua Sekolah</h2>
-            <p id="rekapDesc" class="text-xs text-slate-500">Pilih salah satu sekolah pada filter untuk melihat nama & detail siswa.</p>
+            <p id="rekapDesc" class="text-xs text-slate-500">Pilih salah satu sekolah pada filter untuk melihat nama, aksi edit, & hapus siswa.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="downloadExcelXLSX()" class="btn-bounce px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow flex items-center gap-1.5">
@@ -529,9 +542,9 @@
         <div class="bg-slate-50 p-4 rounded-xl border flex items-center justify-between">
           <div>
             <span class="font-bold text-sm">SipKemas Web App <span class="bg-teal-100 text-teal-800 text-[10px] px-2 py-0.5 rounded-full font-bold">v2.1.0</span></span>
-            <p class="text-xs text-slate-500">GitHub Pages Static App with Firestore Realtime Sync Engine.</p>
+            <p class="text-xs text-slate-500">Full CRUD: Create, Read, Update, Delete with Firestore Realtime Sync.</p>
           </div>
-          <i class="fa-brands fa-github text-slate-600 text-2xl"></i>
+          <i class="fa-solid fa-database text-teal-600 text-2xl"></i>
         </div>
       </div>
     </section>
@@ -621,7 +634,7 @@
     }
 
     // =========================================================================
-    // 3. FIRESTORE REALTIME ENGINE
+    // 3. FIRESTORE REALTIME LISTENER
     // =========================================================================
     function initFirebaseListener() {
       if (!db) {
@@ -828,7 +841,7 @@
     }
 
     // =========================================================================
-    // 5. RENDER TABEL MATRIX
+    // 5. RENDER TABEL MATRIX (DENGAN KOLOM AKSI EDIT & HAPUS)
     // =========================================================================
     function renderDynamicTable(resObj) {
       const thead = document.getElementById('tableHeader');
@@ -843,7 +856,7 @@
 
       if (isAgregat) {
         title.textContent = "Rekapitulasi Total Semua Sekolah";
-        desc.textContent = "Pilih salah satu sekolah pada filter untuk melihat nama & detail siswa.";
+        desc.textContent = "Pilih salah satu sekolah pada filter untuk melihat rincian nama, aksi edit, dan hapus siswa.";
 
         thead.innerHTML = `
           <tr>
@@ -949,12 +962,13 @@
       } else {
         const filterKelasVal = document.getElementById('filterKelas').value;
         title.textContent = `Detail Siswa Skrining - ${document.getElementById('filterSekolah').value}` + (filterKelasVal ? ` (Kelas ${filterKelasVal})` : '');
-        desc.textContent = "Menampilkan Rincian Nama Siswa, Kelas, Jenis Kelamin, lengkap dengan indikator hasil.";
+        desc.textContent = "Gunakan tombol Aksi di kolom kanan untuk mengedit atau menghapus data siswa.";
 
         thead.innerHTML = `
           <tr>
             <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800 sticky left-0 z-40 w-10">no</th>
             <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800 sticky left-10 z-40 min-w-[180px] sticky-col-shadow">nama siswa</th>
+            <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800 action-col no-print min-w-[100px]">Aksi</th>
             <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">kelas</th>
             <th rowspan="2" class="p-2 border border-teal-700 text-center bg-teal-800">L/P</th>
             <th colspan="6" class="p-2 border border-teal-700 text-center bg-teal-800">penilaian status gizi</th>
@@ -1002,7 +1016,7 @@
         `;
 
         if (dataList.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="37" class="text-center py-6 text-slate-400">Tidak ada data siswa ditemukan untuk sekolah ini.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="38" class="text-center py-6 text-slate-400">Tidak ada data siswa ditemukan untuk sekolah ini.</td></tr>`;
           return;
         }
 
@@ -1014,6 +1028,16 @@
           <tr class="hover:bg-slate-50 transition text-center">
             <td class="p-2 border border-slate-200 font-semibold bg-white sticky left-0 z-10 w-10">${index + 1}</td>
             <td class="p-2 border border-slate-200 font-bold text-left text-slate-800 bg-white sticky left-10 z-10 min-w-[180px] sticky-col-shadow">${item.namaSiswa || '-'}</td>
+            <td class="p-1.5 border border-slate-200 action-col no-print bg-white">
+              <div class="flex items-center justify-center gap-1.5">
+                <button onclick="editStudentData('${item.docId}')" class="p-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 rounded-lg text-xs font-semibold" title="Edit Data">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                </button>
+                <button onclick="deleteStudentData('${item.docId}', '${item.namaSiswa}')" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-lg text-xs font-semibold" title="Hapus Data">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+            </td>
             <td class="p-2 border border-slate-200 font-medium text-slate-700">${item.kelas || '-'}</td>
             <td class="p-2 border border-slate-200 font-bold ${item.jenisKelamin === 'L' ? 'text-blue-600' : 'text-pink-600'}">${item.jenisKelamin || '-'}</td>
             <td class="p-1 border border-slate-200">${m(item.statusGizi === 'SK')}</td>
@@ -1076,12 +1100,15 @@
     }
 
     // =========================================================================
-    // 6. SIMPAN DATA KE FIREBASE
+    // 6. SIMPAN & UPDATE DATA
     // =========================================================================
     function saveData(e) {
       e.preventDefault();
 
       const btn = document.getElementById('btnSubmit');
+      const editDocId = document.getElementById('editDocId').value;
+      const isEditing = Boolean(editDocId);
+
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
 
@@ -1091,7 +1118,7 @@
         if (el && el.checked) sdqList.push(code);
       });
 
-      const newItem = {
+      const payloadItem = {
         puskesmas: document.getElementById('puskesmas')?.value || '',
         kabkota: document.getElementById('kabkota')?.value || '',
         tahunAjaran: document.getElementById('tahunAjaran')?.value || '',
@@ -1124,11 +1151,35 @@
         imunisasi: document.getElementById('imunisasi')?.value || 'Tidak',
         pemberianTTD: document.getElementById('pemberianTTD')?.value || 'Tidak',
         obatCacing: document.getElementById('obatCacing')?.value || 'Tidak',
-        createdAt: new Date().toISOString()
+        updatedAt: new Date().toISOString()
       };
 
-      if (db) {
-        db.collection("skrining_data").add(newItem)
+      if (!db) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> <span id="btnSubmitText">Simpan Data Skrining</span>';
+        showToast("Database Firebase belum terhubung.", false);
+        return;
+      }
+
+      if (isEditing) {
+        // MODE UPDATE
+        db.collection("skrining_data").doc(editDocId).update(payloadItem)
+          .then(() => {
+            btn.disabled = false;
+            cancelEditMode();
+            showToast("Data siswa berhasil diperbarui!", true);
+            switchTab('rekap-tab');
+          })
+          .catch((err) => {
+            console.error("Gagal update:", err);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Update Data Skrining';
+            showToast("Gagal update: " + err.message, false);
+          });
+      } else {
+        // MODE TAMBAH BARU
+        payloadItem.createdAt = new Date().toISOString();
+        db.collection("skrining_data").add(payloadItem)
           .then(() => {
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Skrining';
@@ -1137,20 +1188,103 @@
             switchTab('dashboard-tab');
           })
           .catch((err) => {
-            console.error("Gagal Firestore:", err);
+            console.error("Gagal tambah:", err);
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Skrining';
-            showToast("Gagal Simpan: " + err.message, false);
+            showToast("Gagal simpan: " + err.message, false);
           });
-      } else {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Simpan Data Skrining';
-        showToast("Koneksi Firebase belum siap.", false);
       }
     }
 
     // =========================================================================
-    // 7. FORM DRAFT & UTILITIES
+    // 7. FITUR EDIT & HAPUS
+    // =========================================================================
+    function editStudentData(docId) {
+      const student = rawRecords.find(item => item.docId === docId);
+      if (!student) return;
+
+      document.getElementById('editDocId').value = docId;
+      document.getElementById('editingStudentName').textContent = student.namaSiswa;
+      document.getElementById('editModeBanner').classList.remove('hidden');
+      document.getElementById('btnSubmitText').textContent = "Update Data Skrining";
+      document.getElementById('btnSubmit').className = "px-7 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold shadow flex items-center gap-2";
+
+      // Isi nilai form dari data yang dipilih
+      document.getElementById('puskesmas').value = student.puskesmas || settings.puskesmas;
+      document.getElementById('kabkota').value = student.kabkota || settings.kabkota;
+      document.getElementById('tahunAjaran').value = student.tahunAjaran || settings.tahunAjaran;
+      document.getElementById('sekolah').value = student.sekolah || '';
+      document.getElementById('kelas').value = student.kelas || '';
+      document.getElementById('jenisKelamin').value = student.jenisKelamin || 'L';
+      document.getElementById('namaSiswa').value = student.namaSiswa || '';
+      document.getElementById('bb').value = student.bb || '';
+      document.getElementById('tb').value = student.tb || '';
+      document.getElementById('imtResult').value = student.imt || '-';
+      document.getElementById('statusGizi').value = student.statusGizi || 'Normal';
+      document.getElementById('risikoAnemia').value = student.risikoAnemia || 'Tidak';
+      document.getElementById('anemia').value = student.anemia || 'Tidak Anemia';
+      document.getElementById('tekananDarah').value = student.tekananDarah || 'Tidak';
+      document.getElementById('karies').value = student.karies || '<3';
+      document.getElementById('mataRefraksi').value = student.mataRefraksi || 'Tidak';
+      document.getElementById('mataButaWarna').value = student.mataButaWarna || 'Tidak';
+      document.getElementById('mataInfeksi').value = student.mataInfeksi || 'Tidak';
+      document.getElementById('telingaSerumen').value = student.telingaSerumen || 'Tidak';
+      document.getElementById('telingaGangguan').value = student.telingaGangguan || 'Tidak';
+      document.getElementById('gangguanKespro').value = student.gangguanKespro || 'Tidak';
+      document.getElementById('sarapan').value = student.sarapan || 'Ya';
+      document.getElementById('jajan').value = student.jajan || 'Ya';
+      document.getElementById('merokok').value = student.merokok || 'Tidak';
+      document.getElementById('alkohol').value = student.alkohol || 'Tidak';
+      document.getElementById('napza').value = student.napza || 'Tidak';
+
+      ['E', 'C', 'H', 'P', 'Pr'].forEach(code => {
+        const checkbox = document.getElementById(`sdq_${code}`);
+        if (checkbox) {
+          checkbox.checked = Boolean(student.sdq && student.sdq.includes(code));
+        }
+      });
+
+      document.getElementById('kebugaran').value = student.kebugaran || 'Baik';
+      document.getElementById('dirujuk').value = student.dirujuk || 'Tidak';
+      document.getElementById('imunisasi').value = student.imunisasi || 'Tidak';
+      document.getElementById('pemberianTTD').value = student.pemberianTTD || 'Tidak';
+      document.getElementById('obatCacing').value = student.obatCacing || 'Tidak';
+
+      calculateIMT();
+      switchTab('form-tab');
+      showToast(`Sedang mengedit data: ${student.namaSiswa}`);
+    }
+
+    function cancelEditMode() {
+      document.getElementById('editDocId').value = '';
+      document.getElementById('editModeBanner').classList.add('hidden');
+      document.getElementById('btnSubmitText').textContent = "Simpan Data Skrining";
+      document.getElementById('btnSubmit').className = "px-7 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow flex items-center gap-2";
+      clearFormDraft();
+    }
+
+    function deleteStudentData(docId, studentName) {
+      if (!confirm(`Apakah Anda yakin ingin menghapus data skrining siswa "${studentName}"?`)) {
+        return;
+      }
+
+      if (!db) {
+        showToast("Database Firebase belum terhubung.", false);
+        return;
+      }
+
+      db.collection("skrining_data").doc(docId).delete()
+        .then(() => {
+          showToast(`Data siswa "${studentName}" berhasil dihapus.`, true);
+        })
+        .catch((err) => {
+          console.error("Gagal hapus:", err);
+          showToast("Gagal menghapus: " + err.message, false);
+        });
+    }
+
+    // =========================================================================
+    // 8. FORM DRAFT & UTILITIES
     // =========================================================================
     function attachAutoSaveListeners() {
       document.querySelectorAll('#healthForm input, #healthForm select').forEach(el => {
@@ -1160,6 +1294,8 @@
     }
 
     function saveFormDraft() {
+      if (document.getElementById('editDocId').value) return; // Jangan timpa draft jika sedang edit
+
       const sdqList = [];
       ['E', 'C', 'H', 'P', 'Pr'].forEach(code => {
         if (document.getElementById(`sdq_${code}`).checked) sdqList.push(code);
@@ -1256,6 +1392,10 @@
     function clearFormDraft() {
       localStorage.removeItem(DRAFT_KEY);
       document.getElementById('healthForm').reset();
+      document.getElementById('editDocId').value = '';
+      document.getElementById('editModeBanner').classList.add('hidden');
+      document.getElementById('btnSubmitText').textContent = "Simpan Data Skrining";
+      document.getElementById('btnSubmit').className = "px-7 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow flex items-center gap-2";
       document.getElementById('puskesmas').value = settings.puskesmas;
       document.getElementById('kabkota').value = settings.kabkota;
       document.getElementById('tahunAjaran').value = settings.tahunAjaran;
