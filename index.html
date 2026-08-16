@@ -113,7 +113,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl font-bold">SipKemas</h1>
             <span class="bg-teal-900/80 text-teal-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-teal-500/40">
-              v2.1.0 (Firestore Engine)
+              v2.1.0 (Kelas 1 - 12 Ready)
             </span>
           </div>
           <p class="text-xs text-teal-100">Laporan & Analytics Kegiatan Skrining Kesehatan Sekolah</p>
@@ -201,7 +201,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="lg:col-span-2">
               <label class="block text-xs font-semibold text-slate-600 mb-1">Pilihan Sekolah *</label>
-              <select id="sekolah" class="input-focus-effect w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm" required>
+              <select id="sekolah" onchange="adjustClassOptionsBySchool()" class="input-focus-effect w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm" required>
                 <option value="">-- Pilih Sekolah --</option>
                 <option value="SDN 1 Sungai Nyamuk">SDN 1 Sungai Nyamuk</option>
                 <option value="SDN 2 Sungai Nyamuk">SDN 2 Sungai Nyamuk</option>
@@ -216,8 +216,28 @@
               </select>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Kelas *</label>
-              <input type="text" id="kelas" class="input-focus-effect w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm" placeholder="7A / 1" required>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kelas * <span class="text-[10px] text-teal-600 font-normal">(Mulai Kelas 1)</span></label>
+              <select id="kelas" class="input-focus-effect w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold" required>
+                <option value="">-- Pilih Kelas --</option>
+                <optgroup label="Tingkat SD / MI (Kelas 1 - 6)">
+                  <option value="1">Kelas 1</option>
+                  <option value="2">Kelas 2</option>
+                  <option value="3">Kelas 3</option>
+                  <option value="4">Kelas 4</option>
+                  <option value="5">Kelas 5</option>
+                  <option value="6">Kelas 6</option>
+                </optgroup>
+                <optgroup label="Tingkat SMP / MTs (Kelas 7 - 9)">
+                  <option value="7">Kelas 7</option>
+                  <option value="8">Kelas 8</option>
+                  <option value="9">Kelas 9</option>
+                </optgroup>
+                <optgroup label="Tingkat SMA / SMK / MA (Kelas 10 - 12)">
+                  <option value="10">Kelas 10</option>
+                  <option value="11">Kelas 11</option>
+                  <option value="12">Kelas 12</option>
+                </optgroup>
+              </select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Jenis Kelamin *</label>
@@ -505,7 +525,7 @@
         <div class="action-bar flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-4">
           <div>
             <h2 id="rekapTitle" class="text-lg font-bold text-slate-800">Rekapitulasi Total Semua Sekolah</h2>
-            <p id="rekapDesc" class="text-xs text-slate-500">Pilih salah satu sekolah pada filter untuk melihat rincian nama, aksi edit, dan hapus siswa.</p>
+            <p id="rekapDesc" class="text-xs text-slate-500">Pilih salah satu sekolah pada filter untuk melihat nama, aksi edit, & hapus siswa.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="downloadExcelXLSX()" class="btn-bounce px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow flex items-center gap-1.5">
@@ -604,7 +624,7 @@
         <div class="bg-slate-50 p-4 rounded-xl border flex items-center justify-between">
           <div>
             <span class="font-bold text-sm">SipKemas Web App <span class="bg-teal-100 text-teal-800 text-[10px] px-2 py-0.5 rounded-full font-bold">v2.1.0</span></span>
-            <p class="text-xs text-slate-500">PIN Protected CRUD, Modern Dialogs, and Dual Structure Firestore Engine.</p>
+            <p class="text-xs text-slate-500">Dukungan Kelas Terstruktur Mulai Kelas 1 s/d 12, PIN Protected CRUD.</p>
           </div>
           <i class="fa-solid fa-shield-halved text-teal-600 text-2xl"></i>
         </div>
@@ -702,7 +722,58 @@
     }
 
     // =========================================================================
-    // 3. SISTEM VERIFIKASI KEAMANAN PIN
+    // 3. FUNGSI DINAMIS OPSI KELAS DARI KELAS 1 KE ATAS
+    // =========================================================================
+    function adjustClassOptionsBySchool() {
+      const schoolName = document.getElementById('sekolah').value.toUpperCase();
+      const classSelect = document.getElementById('kelas');
+      const currentVal = classSelect.value;
+
+      let html = '<option value="">-- Pilih Kelas --</option>';
+
+      if (schoolName.includes('SD') || schoolName.includes('MI')) {
+        html += `<optgroup label="Tingkat SD / MI (Kelas 1 - 6)">
+          <option value="1">Kelas 1</option>
+          <option value="2">Kelas 2</option>
+          <option value="3">Kelas 3</option>
+          <option value="4">Kelas 4</option>
+          <option value="5">Kelas 5</option>
+          <option value="6">Kelas 6</option>
+        </optgroup>`;
+      } else if (schoolName.includes('SMP') || schoolName.includes('MTS')) {
+        html += `<optgroup label="Tingkat SMP / MTs (Kelas 7 - 9)">
+          <option value="7">Kelas 7</option>
+          <option value="8">Kelas 8</option>
+          <option value="9">Kelas 9</option>
+        </optgroup>`;
+      } else if (schoolName.includes('SMA') || schoolName.includes('SMK') || schoolName.includes('MA')) {
+        html += `<optgroup label="Tingkat SMA / SMK / MA (Kelas 10 - 12)">
+          <option value="10">Kelas 10</option>
+          <option value="11">Kelas 11</option>
+          <option value="12">Kelas 12</option>
+        </optgroup>`;
+      } else {
+        // Tampilkan semua opsi dari Kelas 1 s/d 12 jika belum memilih sekolah
+        html += `
+          <optgroup label="Tingkat SD / MI (Kelas 1 - 6)">
+            <option value="1">Kelas 1</option><option value="2">Kelas 2</option><option value="3">Kelas 3</option>
+            <option value="4">Kelas 4</option><option value="5">Kelas 5</option><option value="6">Kelas 6</option>
+          </optgroup>
+          <optgroup label="Tingkat SMP / MTs (Kelas 7 - 9)">
+            <option value="7">Kelas 7</option><option value="8">Kelas 8</option><option value="9">Kelas 9</option>
+          </optgroup>
+          <optgroup label="Tingkat SMA / SMK / MA (Kelas 10 - 12)">
+            <option value="10">Kelas 10</option><option value="11">Kelas 11</option><option value="12">Kelas 12</option>
+          </optgroup>
+        `;
+      }
+
+      classSelect.innerHTML = html;
+      if (currentVal) classSelect.value = currentVal;
+    }
+
+    // =========================================================================
+    // 4. SISTEM VERIFIKASI KEAMANAN PIN
     // =========================================================================
     function promptSecurityCheck(actionType, docId, schoolName, studentName = '') {
       pendingAction = { type: actionType, docId, schoolName, studentName };
@@ -749,7 +820,6 @@
       }
     }
 
-    // Popup Konfirmasi Hapus Modern
     let pendingDeleteTarget = null;
 
     function openDeleteConfirmModal(docId, schoolName, studentName) {
@@ -772,7 +842,6 @@
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Menghapus...';
 
-      // Coba hapus di subcollection: sekolah/{schoolName}/skrining_data/{docId}
       db.collection("sekolah").doc(schoolName).collection("skrining_data").doc(docId).delete()
         .then(() => {
           btn.disabled = false;
@@ -781,7 +850,6 @@
           showToast(`Data siswa "${studentName}" berhasil dihapus.`, true);
         })
         .catch(() => {
-          // Fallback jika berada di root collection: skrining_data/{docId}
           db.collection("skrining_data").doc(docId).delete()
             .then(() => {
               btn.disabled = false;
@@ -799,7 +867,7 @@
     }
 
     // =========================================================================
-    // 4. FIRESTORE REALTIME LISTENER (DUAL QUERY & MEMORY SORTING)
+    // 5. FIRESTORE REALTIME LISTENER
     // =========================================================================
     function handleSchoolChange() {
       if (!db) {
@@ -818,7 +886,6 @@
       }
 
       if (!selectedSchool) {
-        // TAMPILAN SEMUA SEKOLAH (Agregat)
         document.getElementById('cloudStatusText').textContent = "Memuat Rekap Semua Sekolah...";
         
         activeUnsubscribe = db.collectionGroup("skrining_data")
@@ -828,7 +895,6 @@
               rawRecords.push({ docId: doc.id, ...doc.data() });
             });
 
-            // Jika subcollection masih kosong, coba tarik dari root collection
             if (rawRecords.length === 0) {
               db.collection("skrining_data").get().then((snapRoot) => {
                 rawRecords = [];
@@ -861,7 +927,6 @@
         }
 
       } else {
-        // TAMPILAN PER SEKOLAH
         document.getElementById('cloudStatusText').textContent = `Memuat ${selectedSchool}...`;
         
         activeUnsubscribe = db.collection("sekolah").doc(selectedSchool).collection("skrining_data")
@@ -871,7 +936,6 @@
               rawRecords.push({ docId: doc.id, ...doc.data() });
             });
 
-            // Jika di subcollection kosong, cari di root collection berdasarkan nama sekolah
             if (rawRecords.length === 0) {
               db.collection("skrining_data").where("sekolah", "==", selectedSchool).get().then((snapRoot) => {
                 rawRecords = [];
@@ -903,6 +967,7 @@
       }
     }
 
+    // Mengurutkan Kelas Secara Alami Mulai Dari Kelas 1 Ke Atas (Natural Numeric Sorting)
     function populateKelasDropdown(dataList) {
       const filterKelasSelect = document.getElementById('filterKelas');
       filterKelasSelect.innerHTML = '<option value="">-- Semua Kelas --</option>';
@@ -914,12 +979,17 @@
 
       const setKelas = new Set();
       dataList.forEach(item => {
-        if (item.kelas && item.kelas !== '-') setKelas.add(item.kelas);
+        if (item.kelas && item.kelas !== '-') setKelas.add(item.kelas.toString().trim());
       });
 
       if (setKelas.size > 0) {
         filterKelasSelect.disabled = false;
-        Array.from(setKelas).sort().forEach(kls => {
+        // Urutkan mulai dari Kelas 1, 2, ..., 12
+        const sortedClasses = Array.from(setKelas).sort((a, b) => {
+          return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+        });
+
+        sortedClasses.forEach(kls => {
           const opt = document.createElement('option');
           opt.value = kls;
           opt.textContent = `Kelas ${kls}`;
@@ -940,7 +1010,7 @@
             risikoAnemia: 0, anemia: 0, tdRingan: 0, tdSedang: 0, tdBerat: 0,
             kariesKurang3: 0, kariesLebih3: 0, mataRefraksi: 0, mataButaWarna: 0, mataInfeksi: 0,
             telingaSerumen: 0, telingaGangguan: 0, sarapan: 0, jajan: 0, merokok: 0, alkohol: 0, napza: 0,
-            totalKespro: 0, sdqE: 0, sdqC: 0, sdqH: 0, sdqP: 0, sdqPr: 0,
+            totalKespro: 0, sdqE: 0, sdqC: 0, sdQH: 0, sdqP: 0, sdqPr: 0,
             kebugaranBaik: 0, kebugaranKurang: 0, dirujuk: 0, imunisasi: 0, pemberianTTD: 0, obatCacing: 0
           };
         }
@@ -970,7 +1040,7 @@
         if (item.gangguanKespro === 'Ya') g.totalKespro++;
         if (item.sdq && item.sdq.includes('E')) g.sdqE++;
         if (item.sdq && item.sdq.includes('C')) g.sdqC++;
-        if (item.sdq && item.sdq.includes('H')) g.sdqH++;
+        if (item.sdq && item.sdq.includes('H')) g.sdQH++;
         if (item.sdq && item.sdq.includes('P')) g.sdqP++;
         if (item.sdq && item.sdq.includes('Pr')) g.sdqPr++;
         if (item.kebugaran === 'Baik') g.kebugaranBaik++; else g.kebugaranKurang++;
@@ -983,7 +1053,7 @@
     }
 
     // =========================================================================
-    // 5. CHART & ANALYTICS
+    // 6. CHART & ANALYTICS
     // =========================================================================
     function renderDashboardCharts(resObj) {
       const dataList = resObj.data || [];
@@ -1064,7 +1134,7 @@
     }
 
     // =========================================================================
-    // 6. RENDER TABEL MATRIX
+    // 7. RENDER TABEL MATRIX
     // =========================================================================
     function renderDynamicTable(resObj) {
       const thead = document.getElementById('tableHeader');
@@ -1171,7 +1241,7 @@
             <td class="p-1 border border-slate-200 font-bold bg-emerald-100 text-emerald-900">${item.totalKespro || 0}</td>
             <td class="p-1 border border-slate-200">${item.sdqE || 0}</td>
             <td class="p-1 border border-slate-200">${item.sdqC || 0}</td>
-            <td class="p-1 border border-slate-200">${item.sdqH || 0}</td>
+            <td class="p-1 border border-slate-200">${item.sdQH || 0}</td>
             <td class="p-1 border border-slate-200">${item.sdqP || 0}</td>
             <td class="p-1 border border-slate-200">${item.sdqPr || 0}</td>
             <td class="p-1 border border-slate-200">${item.kebugaranBaik || 0}</td>
@@ -1261,7 +1331,7 @@
                 </button>
               </div>
             </td>
-            <td class="p-2 border border-slate-200 font-medium text-slate-700">${item.kelas || '-'}</td>
+            <td class="p-2 border border-slate-200 font-bold text-slate-800">Kelas ${item.kelas || '-'}</td>
             <td class="p-2 border border-slate-200 font-bold ${item.jenisKelamin === 'L' ? 'text-blue-600' : 'text-pink-600'}">${item.jenisKelamin || '-'}</td>
             <td class="p-1 border border-slate-200">${m(item.statusGizi === 'SK')}</td>
             <td class="p-1 border border-slate-200">${m(item.statusGizi === 'Kurus')}</td>
@@ -1313,7 +1383,7 @@
       } else {
         cloneObj.data = cloneObj.data.filter(item => {
           const matchNama = (item.namaSiswa || "").toLowerCase().includes(query);
-          const matchKelas = filterKelasVal === "" || item.kelas === filterKelasVal;
+          const matchKelas = filterKelasVal === "" || item.kelas.toString() === filterKelasVal;
           return matchNama && matchKelas;
         });
       }
@@ -1323,7 +1393,7 @@
     }
 
     // =========================================================================
-    // 7. SIMPAN & UPDATE DATA KE FIRESTORE
+    // 8. SIMPAN & UPDATE DATA KE FIRESTORE
     // =========================================================================
     function saveData(e) {
       e.preventDefault();
@@ -1407,7 +1477,6 @@
               showToast("Gagal memindahkan data: " + err.message, false);
             });
         } else {
-          // Coba update di subcollection
           db.collection("sekolah").doc(selectedSchool).collection("skrining_data").doc(editDocId).update(payloadItem)
             .then(() => {
               btn.disabled = false;
@@ -1416,7 +1485,6 @@
               switchTab('rekap-tab');
             })
             .catch(() => {
-              // Fallback update di root collection
               db.collection("skrining_data").doc(editDocId).update(payloadItem)
                 .then(() => {
                   btn.disabled = false;
@@ -1452,7 +1520,7 @@
     }
 
     // =========================================================================
-    // 8. EKSEKUSI EDIT SETELAH PIN TERVERIFIKASI
+    // 9. EKSEKUSI EDIT SETELAH PIN TERVERIFIKASI
     // =========================================================================
     function proceedEditStudent(docId, schoolName) {
       const student = rawRecords.find(item => item.docId === docId);
@@ -1469,7 +1537,10 @@
       document.getElementById('kabkota').value = student.kabkota || settings.kabkota;
       document.getElementById('tahunAjaran').value = student.tahunAjaran || settings.tahunAjaran;
       document.getElementById('sekolah').value = student.sekolah || '';
+      
+      adjustClassOptionsBySchool();
       document.getElementById('kelas').value = student.kelas || '';
+
       document.getElementById('jenisKelamin').value = student.jenisKelamin || 'L';
       document.getElementById('namaSiswa').value = student.namaSiswa || '';
       document.getElementById('bb').value = student.bb || '';
@@ -1520,7 +1591,7 @@
     }
 
     // =========================================================================
-    // 9. FORM DRAFT & UTILITIES
+    // 10. FORM DRAFT & UTILITIES
     // =========================================================================
     function attachAutoSaveListeners() {
       document.querySelectorAll('#healthForm input, #healthForm select').forEach(el => {
@@ -1582,7 +1653,10 @@
 
       try {
         const draft = JSON.parse(savedDraft);
-        if (draft.sekolah) document.getElementById('sekolah').value = draft.sekolah;
+        if (draft.sekolah) {
+          document.getElementById('sekolah').value = draft.sekolah;
+          adjustClassOptionsBySchool();
+        }
         if (draft.kelas) document.getElementById('kelas').value = draft.kelas;
         if (draft.jenisKelamin) document.getElementById('jenisKelamin').value = draft.jenisKelamin;
         if (draft.namaSiswa) document.getElementById('namaSiswa').value = draft.namaSiswa;
@@ -1637,6 +1711,7 @@
       document.getElementById('kabkota').value = settings.kabkota;
       document.getElementById('tahunAjaran').value = settings.tahunAjaran;
       document.getElementById('imtResult').value = '-';
+      adjustClassOptionsBySchool();
       document.getElementById('draftStatus').classList.add('hidden');
       showToast('Formulir berhasil direset');
     }
