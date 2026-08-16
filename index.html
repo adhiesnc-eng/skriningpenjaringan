@@ -113,7 +113,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl font-bold">SipKemas</h1>
             <span class="bg-teal-900/80 text-teal-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-teal-500/40">
-              v2.1.0 (PIN Protected)
+              v2.1.0 (Firestore Engine)
             </span>
           </div>
           <p class="text-xs text-teal-100">Laporan & Analytics Kegiatan Skrining Kesehatan Sekolah</p>
@@ -505,7 +505,7 @@
         <div class="action-bar flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b pb-4">
           <div>
             <h2 id="rekapTitle" class="text-lg font-bold text-slate-800">Rekapitulasi Total Semua Sekolah</h2>
-            <p id="rekapDesc" class="text-xs text-slate-500">Pilih salah satu sekolah pada filter untuk melihat nama, aksi edit, & hapus siswa.</p>
+            <p id="rekapDesc" class="text-xs text-slate-500">Pilih salah satu sekolah pada filter untuk melihat rincian nama, aksi edit, dan hapus siswa.</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="downloadExcelXLSX()" class="btn-bounce px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow flex items-center gap-1.5">
@@ -604,9 +604,9 @@
         <div class="bg-slate-50 p-4 rounded-xl border flex items-center justify-between">
           <div>
             <span class="font-bold text-sm">SipKemas Web App <span class="bg-teal-100 text-teal-800 text-[10px] px-2 py-0.5 rounded-full font-bold">v2.1.0</span></span>
-            <p class="text-xs text-slate-500">PIN Authorization Security, Modern Popups, and Subcollections Firestore Engine.</p>
+            <p class="text-xs text-slate-500">PIN Protected CRUD, Modern Dialogs, and Dual Structure Firestore Engine.</p>
           </div>
-          <i class="fa-solid fa-lock text-amber-500 text-2xl"></i>
+          <i class="fa-solid fa-shield-halved text-teal-600 text-2xl"></i>
         </div>
       </div>
     </section>
@@ -664,7 +664,6 @@
       pin: '1234'
     };
 
-    // State temporary aksi keamanan
     let pendingAction = null; // { type: 'edit' | 'delete', docId, schoolName, studentName }
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -703,7 +702,7 @@
     }
 
     // =========================================================================
-    // 3. SISTEM VERIFIKASI KEAMANAN & POPUP MODERN
+    // 3. SISTEM VERIFIKASI KEAMANAN PIN
     // =========================================================================
     function promptSecurityCheck(actionType, docId, schoolName, studentName = '') {
       pendingAction = { type: actionType, docId, schoolName, studentName };
@@ -740,7 +739,6 @@
         return;
       }
 
-      // PIN Cocok
       const action = { ...pendingAction };
       closeSecurityModal();
 
@@ -774,6 +772,7 @@
       btn.disabled = true;
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Menghapus...';
 
+      // Coba hapus di subcollection: sekolah/{schoolName}/skrining_data/{docId}
       db.collection("sekolah").doc(schoolName).collection("skrining_data").doc(docId).delete()
         .then(() => {
           btn.disabled = false;
@@ -781,16 +780,26 @@
           closeDeleteModal();
           showToast(`Data siswa "${studentName}" berhasil dihapus.`, true);
         })
-        .catch((err) => {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-trash-can text-[11px]"></i> Hapus';
-          console.error("Gagal hapus:", err);
-          showToast("Gagal menghapus: " + err.message, false);
+        .catch(() => {
+          // Fallback jika berada di root collection: skrining_data/{docId}
+          db.collection("skrining_data").doc(docId).delete()
+            .then(() => {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fa-solid fa-trash-can text-[11px]"></i> Hapus';
+              closeDeleteModal();
+              showToast(`Data siswa "${studentName}" berhasil dihapus.`, true);
+            })
+            .catch((err) => {
+              btn.disabled = false;
+              btn.innerHTML = '<i class="fa-solid fa-trash-can text-[11px]"></i> Hapus';
+              console.error("Gagal hapus:", err);
+              showToast("Gagal menghapus: " + err.message, false);
+            });
         });
     }
 
     // =========================================================================
-    // 4. FIRESTORE REALTIME LISTENER
+    // 4. FIRESTORE REALTIME LISTENER (DUAL QUERY & MEMORY SORTING)
     // =========================================================================
     function handleSchoolChange() {
       if (!db) {
@@ -804,48 +813,93 @@
         activeUnsubscribe();
       }
 
+      function sortRecords(arr) {
+        return arr.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      }
+
       if (!selectedSchool) {
+        // TAMPILAN SEMUA SEKOLAH (Agregat)
         document.getElementById('cloudStatusText').textContent = "Memuat Rekap Semua Sekolah...";
-        activeUnsubscribe = db.collectionGroup("skrining_data").orderBy("createdAt", "desc")
+        
+        activeUnsubscribe = db.collectionGroup("skrining_data")
           .onSnapshot((snapshot) => {
             rawRecords = [];
             snapshot.forEach(doc => {
               rawRecords.push({ docId: doc.id, ...doc.data() });
             });
 
-            document.getElementById('cloudStatusText').textContent = `Total Live: ${rawRecords.length} Data`;
-            currentViewObj = {
-              isAgregat: true,
-              data: computeAgregatStats(rawRecords)
-            };
-            const filterKelas = document.getElementById('filterKelas');
-            filterKelas.innerHTML = '<option value="">-- Semua Kelas --</option>';
-            filterKelas.disabled = true;
-            filterTableList();
+            // Jika subcollection masih kosong, coba tarik dari root collection
+            if (rawRecords.length === 0) {
+              db.collection("skrining_data").get().then((snapRoot) => {
+                rawRecords = [];
+                snapRoot.forEach(doc => rawRecords.push({ docId: doc.id, ...doc.data() }));
+                renderAggregatedView();
+              }).catch(err => console.warn(err));
+            } else {
+              renderAggregatedView();
+            }
           }, (error) => {
-            console.error("Firestore Group Error:", error);
-            document.getElementById('cloudStatusText').textContent = "Sync Error / Terkunci";
+            console.error("Firestore Group Error, fallback root:", error);
+            db.collection("skrining_data").get().then((snapRoot) => {
+              rawRecords = [];
+              snapRoot.forEach(doc => rawRecords.push({ docId: doc.id, ...doc.data() }));
+              renderAggregatedView();
+            });
           });
+
+        function renderAggregatedView() {
+          rawRecords = sortRecords(rawRecords);
+          document.getElementById('cloudStatusText').textContent = `Total Live: ${rawRecords.length} Data`;
+          currentViewObj = {
+            isAgregat: true,
+            data: computeAgregatStats(rawRecords)
+          };
+          const filterKelas = document.getElementById('filterKelas');
+          filterKelas.innerHTML = '<option value="">-- Semua Kelas --</option>';
+          filterKelas.disabled = true;
+          filterTableList();
+        }
+
       } else {
+        // TAMPILAN PER SEKOLAH
         document.getElementById('cloudStatusText').textContent = `Memuat ${selectedSchool}...`;
-        activeUnsubscribe = db.collection("sekolah").doc(selectedSchool).collection("skrining_data").orderBy("createdAt", "desc")
+        
+        activeUnsubscribe = db.collection("sekolah").doc(selectedSchool).collection("skrining_data")
           .onSnapshot((snapshot) => {
             rawRecords = [];
             snapshot.forEach(doc => {
               rawRecords.push({ docId: doc.id, ...doc.data() });
             });
 
-            document.getElementById('cloudStatusText').textContent = `${selectedSchool}: ${rawRecords.length} Data`;
-            currentViewObj = {
-              isAgregat: false,
-              data: rawRecords
-            };
-            populateKelasDropdown(rawRecords);
-            filterTableList();
+            // Jika di subcollection kosong, cari di root collection berdasarkan nama sekolah
+            if (rawRecords.length === 0) {
+              db.collection("skrining_data").where("sekolah", "==", selectedSchool).get().then((snapRoot) => {
+                rawRecords = [];
+                snapRoot.forEach(doc => rawRecords.push({ docId: doc.id, ...doc.data() }));
+                renderSchoolView();
+              }).catch(err => console.warn(err));
+            } else {
+              renderSchoolView();
+            }
           }, (error) => {
-            console.error("Firestore School Error:", error);
-            document.getElementById('cloudStatusText').textContent = "Sync Error / Terkunci";
+            console.error("Firestore School Error, fallback root:", error);
+            db.collection("skrining_data").where("sekolah", "==", selectedSchool).get().then((snapRoot) => {
+              rawRecords = [];
+              snapRoot.forEach(doc => rawRecords.push({ docId: doc.id, ...doc.data() }));
+              renderSchoolView();
+            });
           });
+
+        function renderSchoolView() {
+          rawRecords = sortRecords(rawRecords);
+          document.getElementById('cloudStatusText').textContent = `${selectedSchool}: ${rawRecords.length} Data`;
+          currentViewObj = {
+            isAgregat: false,
+            data: rawRecords
+          };
+          populateKelasDropdown(rawRecords);
+          filterTableList();
+        }
       }
     }
 
@@ -1269,7 +1323,7 @@
     }
 
     // =========================================================================
-    // 7. SIMPAN & UPDATE DATA KE SUBCOLLECTION SEKOLAH
+    // 7. SIMPAN & UPDATE DATA KE FIRESTORE
     // =========================================================================
     function saveData(e) {
       e.preventDefault();
@@ -1338,7 +1392,8 @@
           payloadItem.createdAt = new Date().toISOString();
           db.collection("sekolah").doc(selectedSchool).collection("skrining_data").add(payloadItem)
             .then(() => {
-              return db.collection("sekolah").doc(originalSchool).collection("skrining_data").doc(editDocId).delete();
+              return db.collection("sekolah").doc(originalSchool).collection("skrining_data").doc(editDocId).delete()
+                .catch(() => db.collection("skrining_data").doc(editDocId).delete());
             })
             .then(() => {
               btn.disabled = false;
@@ -1352,6 +1407,7 @@
               showToast("Gagal memindahkan data: " + err.message, false);
             });
         } else {
+          // Coba update di subcollection
           db.collection("sekolah").doc(selectedSchool).collection("skrining_data").doc(editDocId).update(payloadItem)
             .then(() => {
               btn.disabled = false;
@@ -1359,11 +1415,21 @@
               showToast("Data siswa berhasil diperbarui!", true);
               switchTab('rekap-tab');
             })
-            .catch((err) => {
-              console.error("Gagal update:", err);
-              btn.disabled = false;
-              btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Update Data Skrining';
-              showToast("Gagal update: " + err.message, false);
+            .catch(() => {
+              // Fallback update di root collection
+              db.collection("skrining_data").doc(editDocId).update(payloadItem)
+                .then(() => {
+                  btn.disabled = false;
+                  cancelEditMode();
+                  showToast("Data siswa berhasil diperbarui!", true);
+                  switchTab('rekap-tab');
+                })
+                .catch((err) => {
+                  console.error("Gagal update:", err);
+                  btn.disabled = false;
+                  btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Update Data Skrining';
+                  showToast("Gagal update: " + err.message, false);
+                });
             });
         }
       } else {
